@@ -186,3 +186,40 @@ test("the generator's output reads back through fetchPreHome", async () => {
   assert.equal(await fetchPreHome(), true);
   assert.deepEqual(preRows("movies"), JSON.parse(JSON.stringify(d.tabs.movies.rows))); // through JSON: undefined fields drop
 });
+
+test("Reintentar after a failed download restarts the download and the import to the end", async () => {
+  let st = await fromStart({ catalog500: true });
+  st = merge(st, await ev("fetchCatalog", st));
+  assert.ok(nodes(await view(st)).some((x) => x.type === "MaterialBanner" && x.action.onTap === "download"));
+  assert.deepEqual(everyOf(await view(st)).filter((e) => e.ms === 1000), []);
+  opts.catalog500 = false;
+  st = merge(st, await ev("download", st));
+  let tree = await view(st);
+  assert.ok(everyOf(tree).some((e) => e.event === "fetchCatalog"));
+  assert.ok(txt(tree).includes("Descargando catálogo…") && !nodes(tree).some((x) => x.type === "MaterialBanner"));
+  st = merge(st, await ev("fetchCatalog", st));
+  st = merge(st, await ev("importTick", st));
+  tree = await view(st);
+  assert.match(txt(tree), /Descargando catálogo… \d+ %/);
+  assert.ok(everyOf(tree).some((e) => e.event === "importTick"));
+  for (let i = 0; i < 10 && st.importing; i++) st = merge(st, await ev("importTick", st));
+  assert.ok(!st.importing && !st.pre && !hasPreHome());
+});
+
+test("the import finished elsewhere (setup): the next importTick drops famili's Home for the own rows", async () => {
+  let st = await fromStart();
+  for (let i = 0; i < 20; i++) if ((await plugin.setupRun()).done) break;
+  st = merge(st, await ev("importTick", st));
+  assert.ok(!st.pre && !hasPreHome());
+  st = await settle(st);
+  const tree = await view(st), s = txt(tree);
+  assert.ok(s.includes("Recién agregadas a HDFull") && !s.includes("Famili Peliculas"));
+  assert.ok(!s.includes('"importing"') && !s.includes("importTick"));
+});
+
+test("browse: only the catalog-backed lists wait; a genre tile browses as today", async () => {
+  await importing();
+  for (const r of ["browse:recentTv", "browse:hdgenre:Drama"]) await assert.rejects(() => plugin.browse(r), (e) => e.code === "unavailable");
+  const page = await plugin.browse("browse:genre:28");
+  assert.ok(Array.isArray(page.items));
+});

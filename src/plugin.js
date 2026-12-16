@@ -748,8 +748,8 @@ export async function section() {
 }
 
 export async function browse(ref, cursor) {
-  if (await importing()) throw stillDownloading();
   const parts = String(ref).split(":");
+  if (["recent", "recentTv", "hdgenre"].includes(parts[1]) && (await importing())) throw stillDownloading(); // the catalog-backed lists
   if (parts[1] === "recent") return recent(cursor, PAGE, false);
   if (parts[1] === "recentTv") return recent(cursor, PAGE, true);
   const page = Math.max(1, parseInt(cursor || "1", 10) || 1);
@@ -1131,7 +1131,7 @@ const standard = () => (std ??= makeStandardScreen({
   topNodes: (c) => {
     const st = (c && c.state) || {};
     if (!st.pre) return [];
-    const phase = st.empty ? "failed" : st.downloading ? "downloading" : "importing";
+    const phase = st.downloading ? "downloading" : st.importing ? "importing" : st.empty ? "failed" : "importing";
     return importingCard({ phase, done: Number(st.cursor) || 0, total: Number(st.total) || 0 });
   },
   searchBlocked: (c) => !!(c && c.state && c.state.pre),
@@ -1146,7 +1146,7 @@ export async function screen(arg) {
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
     if (state.pre) { // famili's Home under the progress card while the catalog comes in; its own timer drives the download/import
       const tree = await standard().screen(c);
-      const tick = state.empty ? [] : [{ ms: 1000, event: state.downloading ? "fetchCatalog" : "importTick" }];
+      const tick = !state.downloading && !state.importing ? [] : [{ ms: 1000, event: state.downloading ? "fetchCatalog" : "importTick" }];
       return { ...tree, every: [].concat(tree.every || [], tick) };
     }
     if (state.downloading) return gateView({ ...state, phase: "downloading" }, device);
@@ -1190,16 +1190,16 @@ export async function screenEvent(ev) {
       case "download":
         // Flip to the "downloading" phase first so its progress bar renders; the fetch runs on the
         // next tick (a single fetch can't report byte progress, so the bar is indeterminate).
-        return { state: { downloading: true } };
+        return { state: { downloading: true, empty: false } };
       case "fetchCatalog": {
         const c = await fetchCatalog();
         if (!c) return { state: { downloading: false, ready: true, empty: true }, toast: { text: "No se pudo descargar; reintenta", textEn: "Download failed; try again", role: "error" } };
         const total = stashDownload(c);
-        return { state: { downloading: false, importing: true, cursor: 0, total } };
+        return { state: { downloading: false, empty: false, importing: true, cursor: 0, total } };
       }
       case "importTick": {
         const raw = sGet(CK.assetRaw);
-        if (!raw) return ready(ev, { importing: false, pre: false });
+        if (!raw) { dropPreHome(); standard().invalidate(); return ready(ev, { importing: false, downloading: false, pre: false }); }
         const stash = parseStash(raw);
         // A corrupt or truncated stash: dropped, and the gate downloads the catalog again.
         if (!stash) return { state: { importing: false, ready: true, downloading: true } };
