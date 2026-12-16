@@ -13,7 +13,7 @@ const installed = { [RESOLVER]: true };
 const route = { name: "main", params: {} };
 const BLOCKED_ES = "Abre HDFull desde el menú de Kino para empezar.";
 const fam = (id, title) => ({ id, title, ref: "browse:recent", items: [{ id: "m900", ref: "m:900", title: "Famili " + title, kind: "movie", poster: "https://image.tmdb.org/t/p/w342/x.jpg" }] });
-const preFile = { v: 1, at: 1, tabs: { movies: { rows: [fam("browse:recent", "Peliculas")] }, series: { rows: [fam("browse:recentTv", "Series")] } } };
+const preFile = { v: 2, at: 1, tabs: { movies: { rows: [fam("browse:recent", "Peliculas")] }, series: { rows: [fam("browse:recentTv", "Series")] }, home: { at: 1, rows: [fam("home.1", "Inicio")], fresh: [], genre: {} } } };
 
 let requests = [], opts = {}, n = 0, plugin;
 const fetchImpl = async (url) => {

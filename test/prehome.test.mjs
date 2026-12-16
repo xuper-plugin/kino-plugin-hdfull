@@ -16,7 +16,8 @@ const serve = (body, { status = 200, raw = null } = {}) => {
 };
 const pre = await import("../src/prehome.js");
 const R1 = { id: "a", title: "A", items: [1] }, R2 = { id: "b", title: "B", items: [2] };
-const good = { v: 1, at: 1, tabs: { movies: { rows: [R1] }, series: { rows: [R2] } } };
+const HOME = { at: 1, rows: [R1], fresh: [], genre: {} };
+const good = { v: 2, at: 1, tabs: { movies: { rows: [R1] }, series: { rows: [R2] }, home: HOME } };
 
 test("a valid file is kept and its tabs' rows read back", async () => {
   serve(good);
@@ -26,26 +27,36 @@ test("a valid file is kept and its tabs' rows read back", async () => {
   assert.equal(pre.hasPreHome(), true);
 });
 
+test("v2 accepted, v1 refused, tabs.home kept as pre HomeData", async () => {
+  pre.dropPreHome(); serve(good);
+  assert.equal(await pre.fetchPreHome(), true);
+  assert.deepEqual(pre.preHome(), { ...HOME, pre: true });
+  pre.dropPreHome(); serve({ ...good, v: 1 });
+  assert.equal(await pre.fetchPreHome(), false);
+  assert.equal(pre.preHome(), null);
+});
+
 test("a second call does not fetch again", async () => {
   pre.dropPreHome(); serve(good);
   await pre.fetchPreHome(); await pre.fetchPreHome();
   assert.equal(calls, 1);
 });
 
-test("404, bad gzip, bad JSON, v≠1, no rows in either tab → false and nothing kept", async () => {
+test("404, bad gzip, bad JSON, v≠2, no rows in tabs.home → false and nothing kept", async () => {
   const cases = [
     () => serve(good, { status: 404 }),
     () => serve(null, { raw: Buffer.from("not gzip") }),
     () => serve("{nope"),
-    () => serve({ ...good, v: 2 }),
-    () => serve({ v: 1, at: 1, tabs: { movies: { rows: [] }, series: {} } }),
+    () => serve({ ...good, v: 1 }),
+    () => serve({ ...good, tabs: { ...good.tabs, home: { ...HOME, rows: [] } } }),
+    () => serve({ ...good, tabs: { movies: good.tabs.movies } }),
   ];
   for (const c of cases) { pre.dropPreHome(); c(); assert.equal(await pre.fetchPreHome(), false); assert.equal(pre.hasPreHome(), false); }
 });
 
 test("over 900000 chars → false, nothing kept", async () => {
   pre.dropPreHome();
-  serve({ ...good, tabs: { movies: { rows: [{ id: "x".repeat(900001) }] } } });
+  serve({ ...good, tabs: { ...good.tabs, movies: { rows: [{ id: "x".repeat(900001) }] } } });
   assert.equal(await pre.fetchPreHome(), false);
   assert.equal(pre.hasPreHome(), false);
 });

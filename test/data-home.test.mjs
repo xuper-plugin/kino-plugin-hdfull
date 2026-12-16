@@ -1,0 +1,131 @@
+// HDFull's HomeData (src/data/home.js): the rows, genre / lang / logo maps and staleness, from a catalog + TMDB fixture.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createKino } from "../sdk/kino-shim.mjs";
+
+const manifest = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
+const BASE = "https://github.com/xuper-plugin/kino-plugin-hdfull/releases/download/catalog/";
+const N = 14;
+const ids = Array.from({ length: N }, (_, i) => i + 1);
+const catalog = {
+  version: "t1",
+  movies: ids.map((n) => `${n}:${n === 1 ? "LAAA,SAAA" : n === 2 ? "EAAA" : "AAA"}${n}`).join("\n"),
+  series: ids.map((n) => `${n}:1.1=${n === 1 ? "LBBB" : "BBB"}${n}`).join("\n"),
+};
+const genres = { Drama: [...ids.slice(0, 8).map((n) => `m:${n}`), ...ids.slice(0, 8).map((n) => `s:${n}`)].join(","), Anime: "m:5,s:5" };
+const fetchImpl = async (url) => {
+  const u = String(url);
+  const body = u === BASE + "catalog.json" ? catalog : u === BASE + "genres.json" ? { genres } : null;
+  return body ? new Response(JSON.stringify(body)) : new Response("nope", { status: 404 });
+};
+const item = (id, tv) => ({ id, ...(tv ? { name: "S" + id, first_air_date: "2024-01-01" } : { title: "M" + id, release_date: "2024-01-01" }), poster_path: "/p" + id + ".jpg", backdrop_path: "/b.jpg" });
+const list = (tv) => ({ results: ids.map((id) => item(id, tv)), total_pages: 1 });
+const tmdbFixture = new Proxy({}, {
+  getOwnPropertyDescriptor: () => ({ value: 1, enumerable: true, configurable: true }),
+  has: () => true,
+  get: (_, p) => {
+    p = String(p);
+    if (/^\/(movie|tv)\/\d+\/images/.test(p)) return { logos: [{ file_path: "/logo.png" }, { file_path: "/other.png" }] };
+    if (/^\/(movie|tv)\/\d+/.test(p)) return item(Number(/\d+/.exec(p)[0]), p.startsWith("/tv"));
+    if (p.startsWith("/discover")) return { results: [5, 6].map((id) => item(id, p.includes("/tv"))), total_pages: 1 }; // anime: m5/m6, s5/s6
+    return list(p.includes("/tv"));
+  },
+});
+
+let clock = 1e12;
+async function boot(over = {}) {
+  globalThis.kino = createKino(manifest, { lang: "es-CO", fetchImpl, tmdbFixture, now: () => (clock += 1000), ...over }).kino; // a clock that refills the TMDB bucket
+  const plugin = await import("../src/plugin.js");
+  const home = await import("../src/data/home.js");
+  const seen = await import("../src/data/seen.js");
+  home.resetHome();
+  for (let i = 0; i < 100; i++) if ((await plugin.setupRun()).done) break;
+  return { plugin, home, seen };
+}
+
+test("loadHome builds the rows from a catalog + TMDB fixture", async () => {
+  const { home } = await boot();
+  const d = await home.loadHome();
+  const rows = d.rows.map((r) => [r.id, r.title]);
+  assert.deepEqual(rows.slice(0, 9), [
+    ["home.1", "Tendencias"], ["recent", "Recién agregadas a HDFull"], ["recentTv", "Series recién agregadas"], ["pop.m", "Populares"], ["pop.s", "Series populares"],
+    ["cat.1.airing", "Anime en emisión"], ["cat.1.top", "Anime"], ["cat.1.movies", "Películas de anime"], ["home.2", "Películas en tendencia"]]);
+  assert.deepEqual(d.rows.slice(9).map((r) => r.id), ["home.3", "sec.m.genre.Drama", "sec.s.genre.Drama", "sec.m.genre.Anime", "sec.s.genre.Anime"].filter((id) => d.rows.some((r) => r.id === id)));
+  assert.ok(d.rows.some((r) => r.id === "sec.m.genre.Drama") && d.rows.some((r) => r.id === "sec.s.genre.Drama"));
+  assert.ok(d.rows[0].items.length <= 20 && d.rows[0].items.length > 0);
+  assert.ok(d.fresh.length > 0 && d.fresh.length <= 20);
+  for (const c of [...d.rows.flatMap((r) => r.items), ...d.fresh]) assert.ok(c.ids.tmdb);
+  assert.deepEqual(home.readHome(), d);
+  assert.equal(home.homeStale(), false);
+  assert.equal(home.preItem("m:1").ref, "m:1");
+  assert.equal(JSON.parse(kino.storage.get("home2")).rows.length, d.rows.length);
+});
+
+test("anime cards are marked \"anime\" in genre", async () => {
+  const { home } = await boot();
+  const d = await home.loadHome();
+  const airing = d.rows.find((r) => r.id === "cat.1.airing").items;
+  assert.ok(airing.length > 0);
+  for (const c of airing) assert.equal(d.genre[c.id], "anime");
+  assert.equal(d.genre.m5, "anime"); // in HDFull's Anime genre
+  assert.equal(d.genre.m7, "Drama");
+});
+
+test("lang letters come from catalog codes", async () => {
+  const { home } = await boot();
+  const d = await home.loadHome();
+  assert.equal(d.lang.m1, "LS");
+  assert.equal(d.lang.m2, "E");
+  assert.equal(d.lang.s1, "L");
+});
+
+test("logos only for <= 10 hero candidates", async () => {
+  const { home } = await boot();
+  const d = await home.loadHome();
+  const n = Object.keys(d.logo).length;
+  assert.ok(n > 0 && n <= 10, "logos: " + n);
+  assert.ok(Object.values(d.logo).every((u) => u === "https://image.tmdb.org/t/p/w500/logo.png"));
+});
+
+test("TMDB failing -> loadHome rejects, readHome keeps the previous copy", async () => {
+  const { home } = await boot();
+  const d = await home.loadHome();
+  globalThis.kino = createKino(manifest, { lang: "es-CO", fetchImpl, tmdbFixture: {} }).kino; // TMDB answers nothing; the module keeps its memory
+  await assert.rejects(home.loadHome());
+  assert.equal(home.readHome().at, d.at);
+});
+
+test("homeStale after the catalog version changes", async () => {
+  const { home } = await boot();
+  await home.loadHome();
+  assert.equal(home.homeStale(), false);
+  kino.storage.set("catVersion", "t2");
+  assert.equal(home.homeStale(), true);
+});
+
+test("a seen title goes first in a `seen` row", async () => {
+  const { home, seen } = await boot();
+  seen.noteSeen("m:3");
+  seen.noteSeen("e:2:1:1");
+  const d = await home.loadHome();
+  assert.equal(d.rows[0].id, "seen");
+  assert.deepEqual(d.rows[0].items.map((c) => c.ref), ["s:2", "m:3"]);
+});
+
+test("famili's pre HomeData is read while there is no data of its own, and goes stale once the catalog is in", async () => {
+  const { home } = await boot();
+  const { fetchPreHome, dropPreHome } = await import("../src/prehome.js");
+  dropPreHome();
+  const pre = { id: "home.1", title: "Tendencias", items: [{ id: "m9", ref: "m:9", title: "F", kind: "movie", ids: { tmdb: 9 } }] };
+  const { gzipSync } = await import("node:zlib");
+  const gz = gzipSync(JSON.stringify({ v: 2, at: 1, tabs: { home: { at: 1, rows: [pre], fresh: [], genre: {} } } }));
+  globalThis.kino = createKino(manifest, { fetchImpl: async () => new Response(gz) }).kino;
+  home.resetHome();
+  assert.equal(await fetchPreHome(), true);
+  assert.equal(home.readHome().pre, true);
+  assert.equal(home.preItem("m:9").title, "F");
+  assert.equal(home.homeStale(), false);
+  kino.storage.set("catVersion", "t1");
+  assert.equal(home.homeStale(), true);
+});
