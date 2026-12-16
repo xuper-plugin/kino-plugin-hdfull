@@ -683,3 +683,45 @@ test("catalogEpisodesDoor passes a { episodes: [...] } answer through", async ()
   const door = catalogEpisodesDoor(async () => ({ episodes: [{ season: 1, number: 2, ref: "r", title: "T" }] }));
   assert.deepEqual(await door({ ref: "s:1" }), [{ season: 1, number: 2, ref: "r", title: "T" }]);
 });
+
+// ---- std 1.10.2 (HDFull): card slot under the hero, search wait, invalidate ----
+const scroll = (tree) => nodes(tree).find((n) => n.type === "SingleChildScrollView");
+
+test("top nodes sit right under the hero, before the rails", async () => {
+  const s = make({ topNodes: () => [{ type: "Card", key: "importing" }] });
+  const tree = await s.screen({ state: await loaded(s), device: "phone", installed });
+  const kids = scroll(tree).children;
+  assert.equal(kids.length, 2);
+  assert.ok(kids[0].type === "PageView" || kids[0].type === "heroCard");
+  assert.equal(kids[1].type, "Column");
+  assert.equal(kids[1].children[0].key, "importing");
+});
+
+test("no top nodes: the page is as before", async () => {
+  const a = make(), b = make({ topNodes: undefined });
+  const ta = await a.screen({ state: await loaded(a), device: "phone", installed });
+  const tb = await b.screen({ state: await loaded(b), device: "phone", installed });
+  assert.deepEqual(ta, tb);
+  assert.ok(!nodes(ta).some((n) => n.key === "importing"));
+});
+
+test("search blocked: the bar's search button sends searchWait and opens nothing", async () => {
+  const s = make({ searchBlocked: () => true });
+  const tree = await s.screen({ state: {}, device: "phone", installed });
+  const btn = nodes(tree.appBar).find((n) => n.key === "searchButton");
+  assert.equal(btn.onPressed, "searchWait");
+});
+
+test("invalidate drops the kept tabs: the next open loads them again", async () => {
+  const kino = fakeKino();
+  let calls = 0;
+  const s = make({ kino, loadTab: async () => { calls++; return { rows: [{ id: "r1", title: "E", items: [item(1)] }] }; } });
+  await loaded(s);
+  assert.equal(calls, 1);
+  s.invalidate();
+  const r = await s.screenEvent({ name: "open", state: {}, device: "phone", route: { name: "main" } });
+  assert.ok(r.state.pending.length > 0);
+  assert.equal(kino.storage.get("browse1:" + r.state.tab), null);
+  await s.screenEvent({ name: "tick", state: r.state, device: "phone" });
+  assert.equal(calls, 2);
+});

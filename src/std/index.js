@@ -1,4 +1,4 @@
-// std 1.10.1 — the standard screen of the xuper-plugin site plugins (golden copy: C:\dev\xuper-plugin\_standard\src\std).
+// std 1.10.2 (HDFull) — the standard screen of the xuper-plugin site plugins (golden copy: C:\dev\xuper-plugin\_standard\src\std).
 // Copy this folder as it is into a plugin's src/std/; a change goes to the golden copy first, then to every plugin.
 //
 // It paints at once from what is kept, then fills each tab as the source answers:
@@ -79,7 +79,7 @@ export function snapshotRows(text, tab, now = Date.now()) {
 let lastSource = null;
 export const snapshotSource = () => lastSource;
 
-export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, barSearch = true, backArrow = true, snapshot = null }) {
+export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, barSearch = true, backArrow = true, snapshot = null, topNodes = null, searchBlocked = null }) {
   const cfg = { name, nameEn, logo, logoAspect, imageHeaders, hasSettings: !!hasSettings, barSearch: barSearch !== false, backArrow: backArrow !== false, tabs: Array.isArray(tabs) && tabs.length > 0 ? tabs : DEFAULT_TABS };
   const TAB_IDS = cfg.tabs.map((t) => t.id);
   lastSource = { tabs: cfg.tabs, loadTab, titleOf, typeOf };
@@ -151,9 +151,10 @@ export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect
       if (text.length <= snapMax) { set(SNAP_PREFIX + tab, text, { ttlMs: SNAP_TTL_MS }); return; }
     }
   }
+  let dropped = false; // after invalidate() the plugin's own home rows are old too: no seed
   /** The first tab may be drawn from the rows the plugin's home() keeps, then refreshed. */
   function homeSeed(tab) {
-    if (!homeKey || tab !== TAB_IDS[0]) return null;
+    if (dropped || !homeKey || tab !== TAB_IDS[0]) return null;
     try {
       const o = JSON.parse(get(homeKey) || "null");
       return o && Array.isArray(o.rows) && o.rows.length ? tabOf({ rows: o.rows }) : null;
@@ -213,7 +214,8 @@ export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect
       const every = page.every ? page.every({ ...c, state: st }) : null;
       return every ? { ...tree, every } : tree;
     }
-    return browseView(cfg, { tab, data, recent: meta.dress(recentOf(readKeys(), loaded)), pending, failed: !!(st.failed && st.failed[tab]), searching, device });
+    return browseView(cfg, { tab, data, recent: meta.dress(recentOf(readKeys(), loaded)), pending, failed: !!(st.failed && st.failed[tab]), searching, device,
+      top: topNodes ? topNodes(c) || [] : [], searchWait: !!(searchBlocked && searchBlocked(c)) });
   }
 
   /** The tab whose load Kino cut short last time (its mark outlived any call), cleared once read; else null. */
@@ -355,5 +357,12 @@ export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect
     return handler ? (await handler({ ...e, state: e.state || {} })) ?? null : null;
   }
 
-  return { screen, screenEvent, notePlayed };
+  /** Forgets the kept tabs (memory and storage) so the next open loads them again. */
+  function invalidate() {
+    memo.clear();
+    dropped = true;
+    for (const t of TAB_IDS) { try { kino.storage.remove(SNAP_PREFIX + t); } catch (_) { /* no storage */ } }
+  }
+
+  return { screen, screenEvent, notePlayed, invalidate };
 }
