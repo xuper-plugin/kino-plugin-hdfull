@@ -145,3 +145,15 @@ test("heroView: one slide alone, else a pager keyed by its count", () => {
   assert.equal(heroView(PHONE(), s).key, "hero5");
   assert.equal(heroView(PHONE(), [s[0]]).key, "slide-m1");
 });
+
+test("a hero logo that does not load falls back to the title text (never an empty grey box)", async () => {
+  const { homeView } = await import("../src/ui/home.js");
+  const tree = homeView(PHONE(), fixture(), { section: "home" });
+  const logos = nodes(tree).filter((n) => typeof n.key === "string" && n.key.startsWith("slideLogo-"));
+  assert.ok(logos.length > 0, "the fixture has hero logos");
+  for (const l of logos) {
+    assert.equal(l.fallback && l.fallback.type, "Text", l.key);
+    assert.ok(l.fallback.text && l.fallback.text === l.alt, l.key);
+  }
+  assert.deepEqual(check(tree).dropped || [], []);
+});

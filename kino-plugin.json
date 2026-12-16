@@ -1,7 +1,7 @@
 {
   "id": "hdfull-local",
   "name": "HDFull",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "telemetry": true,
   "apiVersion": 31,
   "entry": "plugin.js",
@@ -179,7 +179,7 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "ea859ec48b742f9875f11529ea063ba045bee07f04cd65ac18943b9a50ec668884711628db3721c37f3e1adf0d14cf1114bc0db0f5fd51b07576e0f994b12f02"
+    "value": "30b227c5ef1c90290cdb0b3d1e7d064c33f45ac1b77bf555c58550b40b7dfe8a8aefafa326dafef486026dc9fce35e7d632af17f74ce591ef8a0fb7e9d76db08"
   },
   "bundles": [
     "xuper-plugin/kino-plugin-kino-resolver"

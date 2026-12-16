@@ -31,7 +31,7 @@ const tmdbFixture = new Proxy({}, {
     if (++ctl.calls > ctl.failAfter) throw new Error("rate_limited");
     if (/\/images/.test(p)) ctl.images++;
     if (ctl.failPath && ctl.failPath.test(p)) throw new Error("down");
-    if (/^\/(movie|tv)\/\d+\/images/.test(p)) return { logos: [{ file_path: "/logo.png" }, { file_path: "/other.png" }] };
+    if (/^\/(movie|tv)\/\d+\/images/.test(p)) return { logos: [{ file_path: "/first.svg" }, { file_path: "/logo.png" }, { file_path: "/other.png" }] };
     if (/^\/(movie|tv)\/\d+/.test(p)) return item(Number(/\d+/.exec(p)[0]), p.startsWith("/tv"));
     if (p.startsWith("/discover")) return { results: [5, 6].map((id) => item(id, p.includes("/tv"))), total_pages: 1 }; // anime: m5/m6, s5/s6
     return list(p.includes("/tv"));

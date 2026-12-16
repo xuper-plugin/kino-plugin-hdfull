@@ -1241,7 +1241,19 @@ function slide(s, c) {
       { type: "Row", key: "slideTagBox-" + s.id, alignSelf: "start", padding: { x: 8, y: 4 }, radius: "small", background: "primary", children: [
         { type: "Text", key: "slideTag-" + s.id, style: "label", bold: true, ...twin3(s.tag, s.tagEn) }
       ] },
-      s.logo ? { type: "Image", key: "slideLogo-" + s.id, url: s.logo, aspect: "3:1", fit: "contain", h: 96, alignSelf: "start", alt: s.title, altEn: s.title } : { type: "Text", key: "slideTitle-" + s.id, style: "h1", bold: true, maxLines: 2, text: s.title, textEn: s.title },
+      // a logo that does not load shows the title instead (the image's fallback), never an empty grey box
+      s.logo ? {
+        type: "Image",
+        key: "slideLogo-" + s.id,
+        url: s.logo,
+        aspect: "3:1",
+        fit: "contain",
+        h: 96,
+        alignSelf: "start",
+        alt: s.title,
+        altEn: s.title,
+        fallback: { type: "Text", key: "slideLogoTitle-" + s.id, style: "h1", bold: true, maxLines: 2, text: s.title, textEn: s.title }
+      } : { type: "Text", key: "slideTitle-" + s.id, style: "h1", bold: true, maxLines: 2, text: s.title, textEn: s.title },
       { type: "Text", key: "slideSub-" + s.id, style: "caption", color: "muted", maxLines: 1, text: s.sub, textEn: s.subEn },
       ...s.langs ? [{ type: "Text", key: "slideLangs-" + s.id, style: "caption", color: "muted", maxLines: 1, text: s.langs, textEn: s.langsEn }] : [],
       { type: "Row", key: "slideButtons-" + s.id, gap: 8, crossAxisAlignment: "center", children: [
@@ -1449,7 +1461,18 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
       // with focusLogo: a logo slot (Kino shows it and hides the title text while the focused title has one); the picture at first is the
       // first card's logo, else the first any card has
       ...fl && (first && first.f.logo || firstLogo) ? [{ type: "Image", key: "tvLogoSlot", url: first && first.f.logo || firstLogo, fit: "contain", w: 320, h: 120, alignSelf: "start", alt: lead.title, altEn: lead.title, focusSlot: "logo" }] : [],
-      !fd && lead.slide && lead.slide.logo ? { type: "Image", key: "tvLogo", url: lead.slide.logo, aspect: "3:1", fit: "contain", h: 120, alignSelf: "start", alt: lead.title, altEn: lead.title } : { type: "Text", key: "tvTitle", style: "h1", bold: true, maxLines: 1, text: lead.title, textEn: lead.title, ...slot("title") },
+      !fd && lead.slide && lead.slide.logo ? {
+        type: "Image",
+        key: "tvLogo",
+        url: lead.slide.logo,
+        aspect: "3:1",
+        fit: "contain",
+        h: 120,
+        alignSelf: "start",
+        alt: lead.title,
+        altEn: lead.title,
+        fallback: { type: "Text", key: "tvLogoTitle", style: "h1", bold: true, maxLines: 2, text: lead.title, textEn: lead.title }
+      } : { type: "Text", key: "tvTitle", style: "h1", bold: true, maxLines: 1, text: lead.title, textEn: lead.title, ...slot("title") },
       { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: lead.sub, textEn: lead.subEn, ...slot("subtitle") }
     ] }] : []
   ] };
@@ -1624,7 +1647,7 @@ async function logoFor(c) {
   let url = "";
   try {
     const r = await kino.tmdb(`/${c.kind === "series" ? "tv" : "movie"}/${c.ids.tmdb}/images`, { include_image_language: "es,en,null" });
-    const l = (r.logos || []).find((x) => x && x.file_path);
+    const l = (r.logos || []).find((x) => x && /\.png$/i.test(x.file_path || ""));
     url = l ? IMG + l.file_path : "";
   } catch {
     return null;

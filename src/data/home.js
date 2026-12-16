@@ -59,7 +59,7 @@ async function logoFor(c) {
   let url = "";
   try {
     const r = await kino.tmdb(`/${c.kind === "series" ? "tv" : "movie"}/${c.ids.tmdb}/images`, { include_image_language: "es,en,null" });
-    const l = (r.logos || []).find((x) => x && x.file_path);
+    const l = (r.logos || []).find((x) => x && /\.png$/i.test(x.file_path || "")); // Kino draws no SVG: PNG logos only
     url = l ? IMG + l.file_path : "";
   } catch { return null; }
   try { kino.storage.set(key, url, { ttlMs: 14 * DAY }); } catch { /* no cache */ }
