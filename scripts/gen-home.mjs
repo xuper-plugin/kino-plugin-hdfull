@@ -32,6 +32,7 @@ export async function generate({ fetchImpl = globalThis.fetch, tmdbFixture = und
   }
   const { kino } = createKino(manifest, { lang: "es-CO", device: "phone", fetchImpl, tmdbFixture, tmdbKey, now });
   globalThis.kino = kino;
+  kino.storage.set("supporter", "{}"); // past the welcome: the generator builds the std screen
   const plugin = await import(new URL("src/plugin.js", ROOT).href);
   const std = await import(new URL("src/std/index.js", ROOT).href);
   let r = { done: false };

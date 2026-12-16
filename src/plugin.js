@@ -3,6 +3,7 @@
 import { makeStandardScreen } from "./std/index.js";
 import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
+import { isSupporter, enter, paywallView, BLOCKED, KOFI, CAFECITO } from "./paywall.js";
 import { fetchPreHome, preRows, hasPreHome, dropPreHome, importingCard } from "./prehome.js";
 // HDFull (personal, local): movies and series that HDFull hosts on captcha-free servers (vidmoly, streamtape, mixdrop, vidoza, gamovideo).
 // Copies on captcha servers (powvideo, streamplay, waaw) are never listed: a title or episode with only those is left out.
@@ -716,6 +717,7 @@ function genreRailsFor(tv) {
 }
 
 export async function home() {
+  if (!isSupporter()) return [];
   // Fresh install (catalog not downloaded yet): contribute no rows instead of throwing. Throwing makes
   // Kino show "El Inicio no cargó" on the home; the user downloads the catalog from the plugin's screen.
   if (!catRecentIds("movies").length && !catRecentIds("series").length) return [];
@@ -829,6 +831,7 @@ export async function categories() {
 }
 
 export async function search(query) {
+  if (!isSupporter()) return [];
   const q = (typeof query === "string" ? query : (query && query.q) || "").trim();
   if (!q || (await importing())) return [];
   const y = query && typeof query === "object" && query.year ? query.year : undefined;
@@ -1039,6 +1042,7 @@ function ranked(codes) {
 }
 
 export async function resolve(ref) {
+  if (!isSupporter()) throw kino.error("permission_denied", "HDFull opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const s = String(ref || "");
   const lazy = /^c:([ELSO][vsmog][A-Za-z0-9]{6,40})$/.exec(s);
   if (lazy) {
@@ -1161,6 +1165,7 @@ export async function screen(arg) {
   const device = c.device || "phone";
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
+  if (!settings && !isSupporter()) return paywallView(c);
   // The catalog gate, once the resolver is there: the catalog has to be downloaded before anything can be listed.
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
     if (state.pre) { // famili's Home under the progress card while the catalog comes in; its own timer drives the download/import
@@ -1191,7 +1196,17 @@ export async function screenEvent(ev) {
   try {
     switch (name) {
       // The reserved first event: load everything here (network/catalog allowed), hand it back in state.
+      case "pwKofi":
+      case "pwCafecito": // voluntary support: the site opens through Kino's link sheet
+        return { go: { url: { href: name === "pwKofi" ? KOFI : CAFECITO, title: "HDFull" } } };
+      case "pwEnter": // famili's Home was fetched by the welcome's open (cached): entering is instant, else the open path fetches it
+        if (!isSupporter()) enter();
+        return screenEvent({ ...ev, name: "open" });
       case "open": {
+        if (!isSupporter()) { // the welcome: famili's Home downloads behind it (8 s cap), so Ingresar enters at once
+          if (!sGet(CK.assetRaw) && (await kino.catalog.count()) === 0) await fetchPreHome();
+          return { state: { ready: true }, focus: "pwEnter" }; // the TV opens on Ingresar, not on the Close
+        }
         if (sGet(CK.assetRaw)) { // an import was in flight: resume it (the gate ticks importTick)
           const resume = { importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 };
           return hasPreHome() ? ready(ev, { ...resume, pre: true }) : { state: { ready: true, ...resume } };

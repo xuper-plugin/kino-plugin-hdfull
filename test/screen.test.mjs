@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const store = new Map();
+const store = new Map([["supporter", "{}"]]); // past the welcome
 globalThis.kino = {
   storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v), remove: (k) => store.delete(k), keys: () => [...store.keys()] },
   log() {}, lang: "es",

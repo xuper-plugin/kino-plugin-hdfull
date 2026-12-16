@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const store = new Map();
+const store = new Map([["supporter", "{}"]]); // past the welcome
 const tmdbCalls = [];
 let inIndex = new Set();
 const result = (id, tv) => ({ id, ...(tv ? { name: "S" + id, first_air_date: "2024-01-01" } : { title: "M" + id, release_date: "2024-01-01" }), poster_path: "/p" + id + ".jpg" });
@@ -24,7 +24,7 @@ globalThis.kino = {
 const plugin = await import("../src/plugin.js");
 
 function reset() {
-  store.clear(); tmdbCalls.length = 0;
+  store.clear(); tmdbCalls.length = 0; store.set("supporter", "{}");
   store.set("catRecentM", JSON.stringify(["m:9"])); store.set("catRecentS", JSON.stringify(["s:8"]));
   inIndex = new Set(["m:1", "m:2", "m:3", "m:4", "s:1", "s:2", "s:3", "s:4", "m:9", "s:8"]);
 }

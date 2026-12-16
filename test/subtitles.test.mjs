@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 let answer;
 globalThis.kino = {
   lang: "es", language: "es",
-  storage: { get: () => null, set() {}, remove() {}, keys: () => [] },
+  storage: { get: (k) => (k === "supporter" ? "{}" : null), set() {}, remove() {}, keys: () => [] },
   log() {},
   error: (code, message, opts = {}) => Object.assign(new Error(message), { code, ...opts }),
   plugins: { call: async () => answer },

@@ -49,6 +49,7 @@ Date.now = () => (clock += 1500);
 async function boot(o = {}) {
   opts = o; requests = [];
   globalThis.kino = createKino(manifest, { lang: "es-CO", device: "phone", fetchImpl, tmdbFixture }).kino;
+  kino.storage.set("supporter", "{}"); // past the welcome
   dropPreHome();
   plugin = await import("../src/plugin.js?flow" + ++n);
 }
