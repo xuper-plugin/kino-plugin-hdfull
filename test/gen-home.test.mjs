@@ -1,7 +1,25 @@
 // famili's generator: the published catalog imported as a new install does, then each tab's rows from the plugin's own screen.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createKino } from "../sdk/kino-shim.mjs";
 import { generate } from "../scripts/gen-home.mjs";
+
+// copied from famili's hdfull-home-gen.mjs: what its wrapper does with the output
+function keepKnown(tabs) {
+  let dropped = 0;
+  const out = {};
+  for (const [tab, { rows, ...rest }] of Object.entries(tabs)) {
+    const kept = [];
+    for (const r of rows || []) {
+      const items = (r.items || []).filter((c) => c && c.ids && (c.ids.tmdb || c.ids.imdb));
+      dropped += (r.items || []).length - items.length;
+      if (items.length) kept.push({ ...r, items });
+    }
+    out[tab] = { ...rest, rows: kept };
+  }
+  return { tabs: out, dropped };
+}
 
 const BASE = "https://github.com/xuper-plugin/kino-plugin-hdfull/releases/download/catalog/";
 const catalog = {
@@ -19,20 +37,50 @@ const list = (tv) => ({ results: [1, 2, 3, 4, 5].map((id) => item(id, tv)), tota
 const tmdbFixture = new Proxy({}, {
   getOwnPropertyDescriptor: (_, p) => ({ value: 1, enumerable: true, configurable: true }),
   has: () => true, // every TMDB path answers the same five ids (the catalog holds 1..5 of each)
-  get: (_, p) => (/^\/(movie|tv)\/\d+/.test(String(p)) ? item(Number(String(p).split("/")[2]), String(p).includes("/tv")) : list(String(p).includes("/tv"))),
+  get: (_, p) => (/^\/(movie|tv)\/\d+/.test(String(p)) ? item(Number(String(p).split("?")[0].split("/")[2]), String(p).includes("/tv")) : list(String(p).includes("/tv"))),
 });
 
-test("generates both tabs from the published catalog, as a new install", async () => {
+test("generate returns v2 with home rows and movies/series rows", async () => {
   const d = await generate({ fetchImpl, tmdbFixture });
-  assert.equal(d.v, 1);
+  assert.equal(d.v, 2);
   assert.ok(d.at > 0);
+  assert.ok(d.tabs.home.rows.length > 0);
   assert.ok(d.tabs.movies.rows.length > 0);
   assert.ok(d.tabs.series.rows.length > 0);
-  assert.equal(d.tabs.movies.rows[0].id, "browse:recent");
+  assert.ok(d.tabs.home.rows.some((r) => r.id === "recent"));
+});
+
+test("every card has ids.tmdb or ids.imdb (rows and fresh)", async () => {
+  const d = await generate({ fetchImpl, tmdbFixture });
+  const all = [...Object.values(d.tabs).flatMap((t) => t.rows.flatMap((r) => r.items)), ...d.tabs.home.fresh];
+  assert.ok(all.length > 0);
+  assert.ok(all.every((c) => c.ids && (c.ids.tmdb || c.ids.imdb)));
+});
+
+test("famili wrapper compat: keepKnown and the rows check pass, home keys kept", async () => {
+  const d = await generate({ fetchImpl, tmdbFixture });
+  const { tabs, dropped } = keepKnown(d.tabs);
+  assert.equal(dropped, 0);
+  assert.ok(tabs.movies.rows.length || tabs.series.rows.length);
+  for (const k of ["fresh", "logo", "lang", "genre"]) assert.ok(k in tabs.home, k);
+  assert.ok(tabs.home.fresh.length > 0);
+});
+
+test("the output reads back through fetchPreHome (v2)", async () => {
+  const { gzipSync } = await import("node:zlib");
+  const pre = await import("../src/prehome.js");
+  const d = await generate({ fetchImpl, tmdbFixture });
+  const gz = gzipSync(JSON.stringify(d));
+  pre.dropPreHome(); // the kit's kino of the last generate() is the global one: it serves the file at famili's URL
+  globalThis.kino = createKino(JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8")), { lang: "es-CO", device: "phone", tmdbFixture,
+    fetchImpl: async (u) => (String(u) === pre.PRE_URL ? new Response(gz, { status: 200 }) : new Response("nope", { status: 404 })) }).kino;
+  assert.equal(await pre.fetchPreHome(), true);
+  assert.equal(pre.preHome().rows.length, d.tabs.home.rows.length);
+  assert.equal(pre.preHome().pre, true);
 });
 
 test("no rows at all → throws 'the home has no rows'", async () => {
-  await assert.rejects(generate({ fetchImpl, tmdbFixture: {} }), /the home has no rows/);
+  await assert.rejects(generate({ fetchImpl, tmdbFixture: {} }), /the home has no rows|tmdb 404/); // loadHome fails on the trending lists first
 });
 
 test("a real key under the 20-calls-per-10-s limit: repeated passes fill both tabs", async () => {
@@ -43,6 +91,8 @@ test("a real key under the 20-calls-per-10-s limit: repeated passes fill both ta
     const u = String(url);
     if (u === BASE + "catalog.json") return new Response(JSON.stringify(big));
     if (u === BASE + "genres.json") return new Response(JSON.stringify({ genres }));
+    const l = /themoviedb.*\/(trending\/(movie|tv)\/week|(movie|tv)\/popular|discover\/(movie|tv))/.exec(u);
+    if (l) { const tv = (l[2] || l[3] || l[4]) === "tv"; return new Response(JSON.stringify({ results: ids.slice(0, 20).map((id) => tv ? { id, name: "S" + id, first_air_date: "2024-01-01", poster_path: "/p.jpg" } : { id, title: "M" + id, release_date: "2024-01-01", poster_path: "/p.jpg" }), total_pages: 1 })); }
     const m = /themoviedb.*\/(movie|tv)\/(\d+)/.exec(u);
     if (m) { const id = +m[2]; return new Response(JSON.stringify(m[1] === "tv" ? { id, name: "S" + id, first_air_date: "2024-01-01", poster_path: "/p.jpg", backdrop_path: "/b.jpg" } : { id, title: "M" + id, release_date: "2024-01-01", poster_path: "/p.jpg", backdrop_path: "/b.jpg", results: [], genres: [] })); }
     return new Response("nope", { status: 404 });

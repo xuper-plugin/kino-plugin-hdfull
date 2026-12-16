@@ -1,5 +1,5 @@
 // famili: the Home a phone with no catalog yet paints at once. It imports the published catalog through the kit's kino exactly
-// as a new install would, then asks the plugin's own standard screen for each tab's rows and writes them gzipped;
+// as a new install would, then asks the plugin's own loadHome for the Home (and the Películas/Series section rows) and writes them gzipped;
 // the publish script uploads the file to the `catalog` release as home-screen.json.gz.
 //   node scripts/gen-home.mjs <out.json.gz> [--catalog <local catalog.json>]      (TMDB key: KINO_TMDB_KEY)
 // --catalog: the catalog just built (served instead of the published one, which GitHub may still serve stale).
@@ -9,11 +9,10 @@ import { createKino } from "../sdk/kino-shim.mjs";
 
 const ROOT = new URL("../", import.meta.url);
 
-/** { v:1, at, tabs:{ movies:{rows}, series:{rows} } }: what HDFull's loadTab returns, read as a new install would. */
+/** { v:2, at, tabs:{ movies:{rows}, series:{rows}, home:HomeData } }: what loadHome returns, read as a new install would. */
 const PASS_GAP_MS = 10500; // the shim's real-key limit is 20 TMDB calls per 10 s; a tab needs ~69
 const MAX_PASSES = 12;
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms)); // Node script, not the plugin sandbox
-const cards = (page) => (page && page.rows ? page.rows : []).filter((x) => x && Array.isArray(x.items) && x.items.length);
 const countCards = (rows) => rows.reduce((n, r) => n + r.items.length, 0);
 
 export async function generate({ fetchImpl = globalThis.fetch, tmdbFixture = undefined, maxSteps = 100000, catalogPath = undefined,
@@ -32,31 +31,31 @@ export async function generate({ fetchImpl = globalThis.fetch, tmdbFixture = und
   }
   const { kino } = createKino(manifest, { lang: "es-CO", device: "phone", fetchImpl, tmdbFixture, tmdbKey, now });
   globalThis.kino = kino;
-  kino.storage.set("supporter", "{}"); // past the welcome: the generator builds the std screen
+  kino.storage.set("supporter", "{}"); // past the welcome: the generator builds the Home
   const plugin = await import(new URL("src/plugin.js", ROOT).href);
-  const std = await import(new URL("src/std/index.js", ROOT).href);
   let r = { done: false };
   for (let n = 0; n < maxSteps && !r.done; n++) r = await plugin.setupRun();
   if (!r.done) throw new Error("the catalog did not finish importing");
-  // The standard screen is made on the first screen() call; its gate (resolver missing) does not matter here.
-  try { await plugin.screen({ state: {}, device: "phone", installed: {} }); } catch (_) { /* the source is set before any await */ }
-  const source = std.snapshotSource();
-  if (!source) throw new Error("no standard screen in this plugin");
-  const tabs = {};
-  for (const tab of ["movies", "series"]) {
-    // Each pass adds what the TMDB window allows (movieFor/showFor keep every answer): repeat until it stops growing.
-    let rows = cards(await source.loadTab(tab));
-    for (let pass = 1; pass < MAX_PASSES; pass++) {
-      await wait(PASS_GAP_MS);
-      const again = cards(await source.loadTab(tab));
-      const grew = countCards(again) > countCards(rows);
-      if (countCards(again) >= countCards(rows)) rows = again;
-      if (!grew) break;
-    }
-    tabs[tab] = { rows };
+  const { loadHome, resetHome } = await import(new URL("src/data/home.js", ROOT).href);
+  resetHome(); // the module may have served a previous generate() in this process
+  const { sectionData } = await import(new URL("src/ui/section.js", ROOT).href);
+  // famili's rule: a card with no TMDB or IMDb id stays out of every row and of `fresh`; rows left empty go
+  const known = (c) => c && c.ids && (c.ids.tmdb || c.ids.imdb);
+  const clean = (rows) => rows.map((r) => ({ ...r, items: r.items.filter(known) })).filter((r) => r.items.length);
+  const read = (d) => ({ ...d, rows: clean(d.rows), fresh: d.fresh.filter(known) });
+  const size = (d) => countCards(d.rows) + d.fresh.length;
+  // Each pass adds what the TMDB window allows (loadHome keeps every answer): repeat until it stops growing.
+  let home = read(await loadHome());
+  for (let pass = 1; pass < MAX_PASSES; pass++) {
+    await wait(PASS_GAP_MS);
+    const again = read(await loadHome());
+    const grew = size(again) > size(home);
+    if (size(again) >= size(home)) home = again;
+    if (!grew) break;
   }
+  const tabs = { movies: { rows: sectionData(home, "kind.m").rows }, series: { rows: sectionData(home, "kind.s").rows }, home };
   if (!tabs.movies.rows.length && !tabs.series.rows.length) throw new Error("the home has no rows");
-  return { v: 1, at: Date.now(), tabs };
+  return { v: 2, at: Date.now(), tabs };
 }
 
 if (process.argv[1] && process.argv[1].endsWith("gen-home.mjs")) {
