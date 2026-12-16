@@ -88,7 +88,7 @@ export function sectionTree(ctx, data, section) {
   const build = () => (section === "home" ? ((ctx && ctx.device) === "tv" ? tvHomeView(ctx, data) : homeView(ctx, data))
     : section === "seen" ? seenView(ctx, data) : sectionView(ctx, data, section));
   const state = (ctx && ctx.state) || {};
-  if (!data || state.homeLoad || state.importing || state.updating || state.homeFailed) return build();
+  if (!data || state.homeLoad || state.importing || state.updating || state.importFailed || state.homeFailed) return build();
   const key = cacheKey(ctx, section, data);
   const hit = cache.get(key);
   if (hit) return hit;

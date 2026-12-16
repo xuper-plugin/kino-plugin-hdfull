@@ -12,7 +12,7 @@ const RESOLVER = "xuper-plugin/kino-plugin-kino-resolver";
 const installed = { [RESOLVER]: true };
 const route = { name: "main", params: {} };
 const BLOCKED_ES = "Abre HDFull desde el menú de Kino para empezar.";
-const fam = (id, title) => ({ id, title, ref: "browse:recent", items: [{ id: "m900", ref: "m:900", title: "Famili " + title, kind: "movie", poster: "https://image.tmdb.org/t/p/w342/x.jpg" }] });
+const fam = (id, title) => ({ id, title, ref: "browse:recent", items: [{ id: "m900", ref: "m:900", title: "Famili " + title, kind: "movie", poster: "https://image.tmdb.org/t/p/w342/x.jpg", ids: { tmdb: 900 } }] });
 const preFile = { v: 2, at: 1, tabs: { movies: { rows: [fam("browse:recent", "Peliculas")] }, series: { rows: [fam("browse:recentTv", "Series")] }, home: { at: 1, rows: [fam("home.1", "Inicio")], fresh: [], genre: {} } } };
 
 let requests = [], opts = {}, n = 0, plugin;
@@ -60,7 +60,7 @@ test("Ingresar enters on famili's Home already downloaded by the welcome's open"
   const r = await ev("pwEnter", {});
   assert.ok(flag());
   assert.equal(requests.filter((u) => u.endsWith("home-screen.json.gz")).length, 1, "no second download");
-  assert.equal(r.state.pre, true); assert.equal(r.state.downloading, true);
+  assert.equal(r.state.downloading, true);
   const tree = await view({ ...r.state });
   assert.ok(keys(tree).includes("searchButton"));
   assert.ok(JSON.stringify(tree).includes("Descargando catálogo…"));
@@ -71,7 +71,7 @@ test("Ingresar with famili's Home missing: enters on the gate", async () => {
   assert.deepEqual((await ev("open", {})).state, { ready: true }); // a failed fetch still answers the welcome
   const r = await ev("pwEnter", {});
   assert.ok(flag());
-  assert.equal(r.state.downloading, true); assert.ok(!r.state.pre);
+  assert.equal(r.state.downloading, true);
   assert.ok(!keys(await view(r.state)).includes("searchButton"));
 });
 
@@ -83,7 +83,6 @@ test("Ingresar with a catalog already in: enters the own Home, no famili fetch",
   const r = await ev("pwEnter", {});
   assert.ok(flag());
   assert.equal(requests.filter((u) => u.endsWith("home-screen.json.gz")).length, 0, "a catalog is in: no famili fetch");
-  assert.ok(!r.state.pre);
 });
 
 test("not entered: hidden from Kino", async () => {

@@ -96,7 +96,7 @@ function tvNav(section, SEARCH) {
  */
 export function shell(ctx, { section = "home", body, root = {}, inset = true, back = [], leading } = {}) {
   const c = caps(ctx);
-  const SEARCH = searchGo(c);
+  const SEARCH = ctx && ctx.state && ctx.state.searchWait ? "searchWait" : searchGo(c); // while the catalog imports, search only toasts the wait
   const tv = ctx && ctx.device === "tv";
   const nodes = Array.isArray(body) ? body : [body];
   const { insets } = c;

@@ -500,7 +500,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     ok: !!(a && a.ok),
     items: a && a.ok && Array.isArray(a.items) ? a.items.filter((x) => x && x.id && x.ref && x.title).slice(0, 40).map((x) => ({ ...x, id: ("p" + index + "~" + x.id).slice(0, 128), origin: a.repo })) : []
   });
-  const memo3 = /* @__PURE__ */ new Map();
+  const memo4 = /* @__PURE__ */ new Map();
   const log = (...a) => {
     try {
       kino2.log("[std]", ...a);
@@ -554,11 +554,11 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return TAB_IDS.includes(t2) ? t2 : null;
   };
   function dataOf(tab) {
-    if (memo3.has(tab)) return memo3.get(tab).data;
-    const snap = readSnap(tab) || homeSeed(tab);
-    if (snap) {
-      memo3.set(tab, { data: snap, whole: false });
-      return snap;
+    if (memo4.has(tab)) return memo4.get(tab).data;
+    const snap2 = readSnap(tab) || homeSeed(tab);
+    if (snap2) {
+      memo4.set(tab, { data: snap2, whole: false });
+      return snap2;
     }
     return null;
   }
@@ -585,7 +585,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return TAB_IDS.includes(a.tab) ? a.tab : null;
   };
   function needed(tab) {
-    return memo3.get(tab) && memo3.get(tab).whole ? [] : [tab];
+    return memo4.get(tab) && memo4.get(tab).whole ? [] : [tab];
   }
   function screen2(ctx) {
     const c = ctx || {};
@@ -606,7 +606,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     const st = c.state && typeof c.state === "object" ? c.state : {};
     const tab = TAB_IDS.includes(st.tab) ? st.tab : tabFromArgs(c.route) ?? stored() ?? TAB_IDS[0];
     const data = enrich(dataOf(tab));
-    const loaded = TAB_IDS.map((t2) => memo3.get(t2)).filter(Boolean).map((m) => m.data);
+    const loaded = TAB_IDS.map((t2) => memo4.get(t2)).filter(Boolean).map((m) => m.data);
     const pending = Array.isArray(st.pending) && st.pending.length > 0;
     const searching = st.searching === true;
     if (page) {
@@ -660,7 +660,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     }
     const data = tabOf(page2);
     if (data) {
-      memo3.set(tab, { data, whole: true });
+      memo4.set(tab, { data, whole: true });
       writeSnap(tab, data);
     }
     return data !== null;
@@ -691,7 +691,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
       const failed = { ...state.failed || {} };
       delete failed[tab];
       const pending = [tab, ...Array.isArray(state.pending) ? state.pending.filter((t2) => t2 !== tab) : []];
-      return { state: { tab, pending: memo3.get(tab) && memo3.get(tab).whole ? pending.slice(1) : pending, failed } };
+      return { state: { tab, pending: memo4.get(tab) && memo4.get(tab).whole ? pending.slice(1) : pending, failed } };
     },
     retry({ state }) {
       const tab = TAB_IDS.includes(state.tab) ? state.tab : TAB_IDS[0];
@@ -722,7 +722,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
       const failed = { ...state.failed || {} };
       if (next.startsWith("meta:")) {
         const tab = next.slice(5);
-        const m = memo3.get(tab);
+        const m = memo4.get(tab);
         if (!m) return { state: { pending: rest } };
         const ask = (x) => ({ id: x.id, title: x.title, kind: x.kind, ...x.year !== void 0 ? { year: x.year } : {} });
         const noOwnSlides = m.data.slides.length === 0;
@@ -802,7 +802,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return handler ? await handler({ ...e, state: e.state || {} }) ?? null : null;
   }
   function invalidate() {
-    memo3.clear();
+    memo4.clear();
     dropped = true;
     for (const t2 of TAB_IDS) {
       try {
@@ -900,13 +900,16 @@ var PRE_TIMEOUT_MS = 8e3;
 var KEY2 = "preHome";
 var MAX_CHARS = 9e5;
 var memo = null;
-var valid = (d) => !!d && d.v === 1 && !!d.tabs && ["movies", "series"].some((t2) => d.tabs[t2] && Array.isArray(d.tabs[t2].rows) && d.tabs[t2].rows.length);
+var valid = (d) => !!d && d.v === 2 && !!d.tabs && !!d.tabs.home && Array.isArray(d.tabs.home.rows) && d.tabs.home.rows.length > 0;
 function read() {
   if (memo) return memo;
   try {
     const s = kino.storage.get(KEY2);
     const d = s && JSON.parse(s);
-    if (valid(d)) memo = d;
+    if (valid(d)) {
+      d.tabs.home.pre = true;
+      memo = d;
+    }
   } catch {
   }
   return memo;
@@ -920,6 +923,7 @@ async function fetchPreHome() {
     if (!valid(d)) return false;
     const text = JSON.stringify(d);
     if (text.length > MAX_CHARS) return false;
+    d.tabs.home.pre = true;
     memo = d;
     try {
       kino.storage.set(KEY2, text);
@@ -930,12 +934,17 @@ async function fetchPreHome() {
     return false;
   }
 }
-var preRows = (tab) => {
+var preHome = () => {
   const d = read();
-  const t2 = d && d.tabs[tab];
-  return t2 && Array.isArray(t2.rows) && t2.rows.length ? t2.rows : null;
+  return d ? d.tabs.home : null;
 };
 var hasPreHome = () => !!read();
+function dropInvalidPreHome() {
+  if (!read()) try {
+    kino.storage.remove(KEY2);
+  } catch {
+  }
+}
 function dropPreHome() {
   memo = null;
   try {
@@ -943,9 +952,394 @@ function dropPreHome() {
   } catch {
   }
 }
+
+// src/ui/caps.js
+var dp = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 400) : 0;
+};
+function caps(ctx) {
+  const c = ctx && typeof ctx === "object" ? ctx : {};
+  const list = Array.isArray(c.caps) ? c.caps : [];
+  const i = c.insets && typeof c.insets === "object" ? c.insets : {};
+  return {
+    immersive: list.includes("immersive"),
+    focusDetails: list.includes("focusDetails"),
+    searchHere: list.includes("searchHere"),
+    focusLogo: list.includes("focusLogo"),
+    steadyTimers: list.includes("steadyTimers"),
+    insets: { top: dp(i.top), bottom: dp(i.bottom), left: dp(i.left), right: dp(i.right) }
+  };
+}
+
+// src/ui/art.js
+var SCRIM_DOWN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAABACAMAAACz1PXOAAAAilBMVEULChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChAHP+/HAAAALnRSTlMABgwRFx0jKC40OkBFS1FXXWJobnR5f4WLkZacoqits7m/xcrQ1tzi5+3z+f7/wVStEAAAAN5JREFUeNrt1As2QgEABcDbo4SE/EL+Esr+t9c2nHNnFjEJ0GsE1MoA1MoBUCuHQK2MgVqZALVyBNTKFKiVY6BWToBaOQVqZQbUyhlQK3OgVs6BWrkAauUSqJUFUCtXQK1cA7VyA9TKLVArd0CtLIFauQdq5QGolUegVlZArTwBtfIM1MoLUCuvQK28AbXyDtTKB1Arn0CtrIFa+QJqZQPUyjdQKz9ArfwCtbIFamUH1MofUGsIUEsAIABAAIAAAAEAAgAEAAgAEAAgAEAAgAAAAQACAAQACAAQAPCP7AGUwi0VwR7qHwAAAABJRU5ErkJggg==";
+var SCRIM_TOP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAABACAMAAACz1PXOAAAAwFBMVEULChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChB35UxOAAAAQHRSTlMABQsQFhsgJisxNjtBRkxRVlxhZ2xxd3yCh4ySl5qcnqGjpaepq62vsbO1t7m7vb/BxMbIyszO0NLU1tja3N7g3FmP2QAAAOpJREFUeNrtwYNhAAAAA7DOtm3b3v7/aoc0Sf6AWvkFauUHqJVvoFa+gFr5BGrlA6iVd6BW3oBaeQVq5QWolWegVp6AWnkEauUBqJV7oFbugFq5BWrlBqiVa6BWroBauQRq5QKolXOgVs6AWjkFauUEqJVjoFaOgFo5BGrlAKiVfaBW9oBa2QVqZQeolW2gVraAWtkEamUDqJV1oFbWgFpZBWplBaiVZaBWloBaWQRqZQGolXmgVuaAWpkFamUGqJVpoFamgFqZBGplAqiVcaBWxoBaGQVqZQSolWGgVoaAWhkEamUAqBWg1z/c3oHSGYPitgAAAABJRU5ErkJggg==";
+var SCRIM_RIGHT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAEACAMAAAA0mIA0AAAAilBMVEULChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChALChAHP+/HAAAALnRSTlMAAQwXISw3QkxXYm13go2Yoq24w83Y2tzd3+Hi5OXn6ers7e/x8vT19/n6/P3/IHZCjAAAAIZJREFUeNrtzFkCgVAAAMCnSLZQ2Sn77v7XcwCfPps5wITP+/V83G/Xy/l0POzrarfdrFfLxXxWFvl0Ms5Gw0G/l3aTTjuOWuFXFP4kEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBoOnBF57SBgp9IujEAAAAAElFTkSuQmCC";
+var NUMBERS = [
+  ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAADGBAMAAADvf4nZAAAAG1BMVEUAAADlCRTlCRTlCRTlCRSvCRN4ChJCChELChDemvsGAAAACXRSTlMAQIC///////8trPVxAAACc0lEQVR42u3aa1LCMBAH8D48AIM9AKMcwAcHEFnAA1ThADh6AHwcQCXHdpoWaNMm2X+q44yz+cxvNs1uOg3ZKOozkug3x3BCNLsaBNl4THrMRiG6wkQ06oNpBk8+odq4RfWkUPP7xzxk7qeFeVBKqdccDh4XeKX0+MrR4BkRLVQ1vohoii7Z+16rDRGB2VoesA4+gkLPj6F18CmUrXUNq09g1dMidB2rHf/B4yL0c0OrnGgQkK1qbLnLpgvFCK0+iC5CsnVYtpuAQjlmfMoNvVKBup0tRLcKBdGnHdli685ssXVmCc3S3dni6s5C4erWtoa0JVs8bSkUnu7a1nxtzRZHWwuFpe3ZYmh7oXB097Zm6sSRLb8e2wvFrxNXtrw6c2XLqyee0E4d+0I7depecI/OXGXm1WPfxJ3aWaQ+HXsf26MX4TrxLppLp0R3AbrfyeIv9Y+sWpfe9cr3CqpU8wtrydcTc5fs8iW0x9bGhyWgT4wH3xGiE2OLbiAdtQ8SiB43Pjk2oE7rv38hUOtPltVx3qDODme/V8J1XB5aH6pDK6j1kx8PzKhuHNaHsC7nXv7PkMC6/idFgK79QRKkHS+b//VGFi1atGjRokWLFi1atGjRokWLFi1atGjRokX/J20b7QvST+C+pH0Zz+1A06N1vbrldr9F5VVds41ggzQstq5Xid31V16vLo1rohmQSmPZtlCPaWw0y+TIoukHXzTyRUhrbtoInkOPXU79cLe7JaRWqqnvub7ZxXqKdXfU/Empt0cCG2uj5v0oHLrqCtuPS3zz92iF3jc0axzUQz4sL3evQt8xw/Prs8GvvL56vhW/AZveFvYaNvu/AAAAAElFTkSuQmCC", "122:198"],
+  ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAADGBAMAAADvf4nZAAAAG1BMVEUAAADlCRTlCRTlCRTlCRSvCRN4ChJCChELChDemvsGAAAACXRSTlMAQIC///////8trPVxAAAEc0lEQVR42u1aa3LiMAwmYQ+QQg6QbnMASnOALjHQA4S2B0gLB6AdDkAex97Jw8QPyZFDO9PZjf4m31j6JEuWrcnkGnEn3yPO7wfGGIuXt541dlZDW1na4Z2QyWKDn0VMlfiWCr5jkNzTwJ3Wu91ul9jB+crP+7KW4vONDm/Bz6eykyIlwuf1b+t9KctnY0DQE3r1T5tTqUpRw2Oz42pXbUpAGvjKBPZRMDf+vkdvBMxX94x6r0tUcqPu0+rrAUeXmYF3p1r6pTRJii8+NxktmB6gS5/M6Fr3GPPWtuyTSvcFQvipF53Dlk9JSzeLB9CuXp8I6GrxP1CYvZQlcXGIsxMJnQO8RTSrK0k03qY9Mar63NM4I4LLQlOdMfZKRZdHRXWXzBnnzZMZ35R0UVSPbBRXVXesFG9Yl/y1tgDXrAeiv7Y26CpaH0WzD1boTDC8MtsKXPksFsyGy8f7ju32mM+4x38x9gQt0FQ+cNenncdD0Ns5r/prgJNzlyIiyNt5d+YAVu9oc0Bvp8KRZQN63EBa1pyU2lPbAUoRHk5awk9ZM3jxlEebD5CWdQcFF1z8yEkPgY9ivQLrW8ZjNdQpl5N2yMA/VtxhgF5C9nCBvFXwWAXQiVwvQkB17jIdnSu1asrABTwYfVbzPcB6iqKlzd+q/qRTE8CcJ2qRBcLx3Dpc83ehVUlX3wocrcVarh8PdI/zcJmqOfGs13c9HvP2J02tVC/Q+l7gaLUWFMBpVN+HhRCqT7JFMXAmwtC+rHoKH2u2CFreBdC5pPplg6Ar1bvMl0CHcMeA9oX9n0LnMQBdilm1bWWa9iGwQjf9CHt+f8NaFxAdC3WwE88S3TQVhobR0Su8GBXzC3iFdEuYvyX4Emt4jOimZceadD3Oc9Wxzo1naBJfe9Dmjv4wHB2huYVyB6LnNQu0IacSxMfzOc3sV6z8UxTXSnBiasVVf6E1tP8WzVS/KZzhZ4degTrUjBpqYK92pgYL2KulxGBxwV6N6jCwvy2oDgO7eirlcH97JlIO97dHGmkwZ/q5yIIzMmnwTUhGIw25E0hpkYbcCTCS2QhnOc1s5B7lSDMbuT1KSN5GOMsZaYsgnKWkrIRwVjBSkCOcZSR/OThnq6s4W4yc/T+ceSNn/x5nm5/F2fnHcxaNnI2cjZyNnOmcwW9KI2cjZyNnBs4AUQeMDJyBckvljPUOGBk4wyQgcYZJ3MvZOyw7WXeX2T1/y0M2vu07cA1fmDnreQCP7WcduHxcaA/tRgYuiz8OGRmQLy5cy5EB+dJkOkDx7p7Kh9/OCYMDC+QhlyDtpWY0xOzL3X1kO3AgvVlYzll8Dbp9qxnmsAZ97YzotZpfw9pAj7X+DodFS3v97g/ZoPUWfWwer7bDdkkAv20Tk4s3YKBIeSyOhqh+eSz2iVNzcGF37fN5Xdi9blrQLr18CC+fU2R4B5VPsQY377h7qu3Fm/zoOmf2EigDtVay0oZ5LUQe73WvAU8mro3yK/3wObt7oMny5ovm46/LqX8B2uy51b0NBmsAAAAASUVORK5CYII=", "122:198"],
+  ["data:image/png;base64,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", "122:198"],
+  ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAADGBAMAAADvf4nZAAAAG1BMVEUAAADlCRTlCRTlCRTlCRSvCRN4ChJCChELChDemvsGAAAACXRSTlMAQIC///////8trPVxAAAD50lEQVR42u2aW1bbQAyGkzgLSNssIBQvgIsXQIgCLMBcFhAoCzA0CyjOLLvHNo4vkUa/xvSlJ/PUh35n5h/9UoRHo9GQNRn98zU+TYhWJ4HnS6hc17MBMNHKjo/3MNG1mZ5Ta51Zz11S64fnNOTscQH9cs65t+JfS5vqAnl1rsZXZtWP7nNlVuUJ0U0Nu11qu/ZJc+56cwM9JVo3sNsR0cJ047ct2m2IrnC6e3DnPizCC9lt2OWWmE3bN14uy7XFRE9dekM0Mxht26Uz/NKjbryM9LwXL+fcH9yryYFsA83INtCMbAPNyDbQSc+mJvrApib60KYWOia6C6eJkQ3TEyZeOD3nZMM0Y1Oc5myK0xErG6U5m+I0LxukBdkgHbHxQmnWpjDN2hSl2eyE6akgG6Ml2RgtyYZoPjtRWrApSAs2xWjJphgdibIRWpaN0LJsgPbIBmgpOzFatClEizZFaDE7IXrqka3TsRwvnR77ZKu0x6YA7bEpQCc+2Rrts6lO+2VrtF+2Rie+eGm016Yq7bWpSvuyU6fJL9tPa7L9tCbbT3uzU6MVmyq0YlOFVmyq0Ikm20frsn20LttH67J9tJKdfpq16StKszaFaS47c5jmsjNDabbF26A09wfYjlCas+kHSrM2zVCatWmK0pxNd4TSvGyQZmVvUJpt8VKUZm1KKE385xGMZrNzg9JsdhJKS7Ixms1OlJ7wNgVpwaYgLdgUo4XsBGkhOymBaEn2HKIF2St274tvWHbyuvuPNpFkU4HuPnyINpXoDi5lp0y3vsGL2emhm2/RaovXC+VzZ3O1xeuv99bmY9Jbht56azYHeh32VmZor+O4eJ6BLR6/+RJs8Zj18flwMgmQXWXgrIr2rZ0ujr6oLu0pgM6q96Y4RHYpfFldeQBcxGxZJtg6hN5VbgukXRUyW4J16aHv30NPPuTWAiPW0NvweMfmylKXx6vK53dhWXKmfMnzrLTKsUlQdcjrh9GgypTVRTUOOHpRWq7qimy+9bf9z0FRFtdb89ar1tu+6ezFC/6+ASlHGm62Nrh5TC5nGuj+hVu9G8lfXu7L/33eHWoQlvD73X5D/2GmOw/Rp0b6vFthTk30wZjN90uYvgDf7qdKpzmsph7pI32kj/SR/j9o9bfkKXgSi6ENU2BFO3UXPL9WdDS3Bw0mTI/7rf/ONLDY72Fz07Bk/6NCZpoS7f9ln5rGPKPu0XMyXFrVyT124mUaUI3bm+fW4dio1QGX/enCZPVinvihgjf2meJyoPjmt3PvKZm37gwzB4wzR216YU7yuIHPA2pEPATeN9CBA+ij8c/Ly5PZV9e9YTX1L3BFm7pGbht/AAAAAElFTkSuQmCC", "122:198"],
+  ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAADGBAMAAADvf4nZAAAAG1BMVEUAAADlCRTlCRTlCRTlCRSvCRN4ChJCChELChDemvsGAAAACXRSTlMAQIC///////8trPVxAAAFHElEQVR42uVa7XniMAwmpQPAlQEozQBcywCFCNoB0pYBAscAlGaAkmTsezBfiSTbkuHufpz/wvtIcmzp1Su3Wpesm/8UjVfUdS8n9gE8K7m3hzEC/5p0LJYlYIAJj5aBAcYcuAfS1Wf8Nj+8Ld0rtfhuTP+qfOuTNW5Mr6pKBCfG2wDwUUlWBgD4q8UAUxG4KgBgSB2fy9A748j1GwAQgo3xJvoW4EWKrlK867HcceP6EJ/SXIze4tMq3vFD4BO05TM5ugRI0JbLN62qLkOnzU/WBnj9a+jsyrbn4ejbv4lGX0yHxmdNh8bnvCfLaYe1BngOR+P7rUIXOC2q0Guc12JFcigBha1CZ8CktVz+uXBClqM3QItBTLL5F7s2C0M/aOFnorOt4SXoScuLTu20qUPRUymagpliYEM/MoSLRQ/oumfJGodOxPSUokGOZsqYCH0Nhs3anoSjSwWallAZ+t/3JdTzwkLDLejXcHQ7EH2NuKntLc7ZbvQ8HH0biL5G3KztYTj6W4GmBViGvkbcrO1+OHoN0O8OHp4sOdhTgNe1AvB0fwna3rHL0AD3KnQmFQxY6kDLd2L9Bmzxf1t+VdXXZvFmL7029KLWx5cLN5yim9tQpG61w9cJLhxwQR9ZGPjPQPQB3g9E79WOSSh6Dx9KyreVHSfB6DLlNk7cfZud64SizdUbewuwq6vAxhW9O2NcgTYb1wlFm7ZkGIze0d9J4J4fjHfC1Ra4SOlZ4+OqUpkKfFFjbQONm/dXletYMFEEXiLXI1C5niHXRyqVaosOzE7IzVWud5CkOVPteh+r3yrl4RkLwbPgwI1xLPeUm10ZtQROVOgpk7+nv6R6bEPELo8E4F0QuNn2+lc7s4cPQeDmm8+abh/WnLtniUO9L+qUZcqmCJTW787w4jCY6Q5GvO8ZLcbmn+/5kaiYihXFwJ3iNa2mbVYYibnIv5nOI+ZUlYiLfMv0a7VJUY1e9Zg7UHA04jSlqjPDiLn9Jass7DcJsdIe4zr9ZGZ1B0+DLh1o5PSkd4S9w4jueiZvPXo08LW85WIytqJhi+gkR9Pm0kKnQdNCp5EWemTTNejbS2UNKgZpJBVOSrruDPqPiGAC8e/Hk7Xf9aKPeYVtOH3oc1LiWj6Gizbijp0Dbo/4d+dSuDkhqkRZdze/frP47pbQesd6sy8jY9UtiWqz70+u6aI3tHa/G+PrjNf27dmhMb4uCfu3ZKYhO75ek8alTQ/LOSuilFkS15mMfEbjHzOGjs1pPu+fflzhxsVXibJTdPhH7DpXBU9jyYj8iFwHVwWmV2DbYP93zurPXoHzefMwD2YInNUOu431DK3DUMPXHs8Xn2NcffsoNfOwvTN14NBypsmOcessd+V6N8CPzqUMu802Yyd2/+Fm9zeWhkbWWUTWLtTV1XRq51jeCJLGItbN7U3Y4/oNnKnQjYaqrXhYQx/XaB71MP1UrHskkjWZns71y5SDb8zs44uUJo3oQd9SKZ9SJbTEzuR7NmbawJX0Y3OyptB4ytGiWGh8y7IiqeKS8uNlmfFPy4tDkXFOjXVUHCbRTmz835ehCqvpvfGZb8v40cHR+ItHEkxcPZtr3z9tY4c6R8+1U4eG79PcDnZ37IamT1e6aQtuET74JzXeHurQnrw3vd+kIvAhdIDpMhdPuBpd2YlvLPOq/NosFyAHW98VJ0KBhH1ZLAW3Wi36JPpR0/P+GHmf47jxD6Ng7ElxGnS7Qdg//0rkN3gCwtjrUSyOAAAAAElFTkSuQmCC", "122:198"],
+  ["data:image/png;base64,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", "122:198"],
+  ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAADGBAMAAADvf4nZAAAAG1BMVEUAAADlCRTlCRTlCRTlCRSvCRN4ChJCChELChDemvsGAAAACXRSTlMAQIC///////8trPVxAAACLElEQVR42u2aXVLCMBRGg7AAZFgAYBeAyAKEfhUXwCgLQGEBjHYBYLNsJ00rqfQn93bUB+/33DNJTm6SPlyl2uTqn9JOrn1Twg7m8E04/sZ2AlAyK9I0GLh14SGomTriQU+/OO/o1TMva/P5ojD0s/ZOsnUHD2iw1np7HrwD4IEE62QNhJbuAtjTaH0CMMonThxaa73Op84YWusjsMyMR2RYJwCyZdMnnk59ZKt0w6APtloDzrJT6/dKqTkQM+gPK30OMGCjbZluWPT7tLa1ytuwMx39Cd3eGnPHsv3m19qidZ33gBWD3tozxjvf5oT2s0txz1Ee5vfaiqM8vZnMwuln9JTfildglPrh6yE0b8mGpzx7DrBjKVe2WIGn3XtNqpTng9fmoUq514/Hqkp5+ow2/TBtKpX74PtK5Ra/qaXjauUZP5hU5PIYucqbfmUblNen26C8PsMm5bUJGpXXZe6hvDIdUS7KRbkoF+WiXJSLclEuykW5KBflolyUi3JRLspFuSgX5aJclItyUS7KRbkoP6fXSvmwlfIS2l+52e6YrbyEJigvoQnKS2iC8hJrBOUlR4yg3FTLI1v5ZaVSlF+26RwJytMWwPibtKk/HRS1JSAoT6VHxVrxl2bbdPYlTY3+F1tUaKicUuih0zBqVg0K7Darmk5Q2sSzPpunWCdv62IHrf/gXyEOXWwQDvtU2u0RGpFhp8lnrBjJmnzCkeLlenI3G6sfTrvu9U+nZ59JxlcgsQAAAABJRU5ErkJggg==", "122:198"],
+  ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAADGBAMAAADvf4nZAAAAG1BMVEUAAADlCRTlCRTlCRTlCRSvCRN4ChJCChELChDemvsGAAAACXRSTlMAQIC///////8trPVxAAAFSUlEQVR42uVa63niOhDlVQCwFACJCyCBAi5Yhi3ASSgACAVwEwoAW2Xfzw/A9pyRRmizf65+hhzmKc2ZYVotn9P5n6LNZzAYPIp8mqnszJ76ztj2XN3PqyN+qGonnLgIDlTzvD6m9fUs+67gt/1+/3aDy9Cl2u8nXZzvXfGHFzk4Ouj7+Yql8F+FYF07aSF+bM3c/N8+dfP8mwfO5rncYx9aY/jCDO5yYK23dt0z0SsI1mlsC1vmsuikGbhFeJ4nB82di1n4SCm11vzJTJ+yojPVTgZ0kkXN5HCT6EL4mHd4dDKiEz7mWZpttLYK73M+iyzgXPiUU3xtQ2fCl5ziByv6wqgeCBQvEu4fHOyNHZ2pHuJgnwToBKo+Yi9X48TI63OZ4lofQcK0hYrnqocgXpEInHu9T81ey9CZ16c02hshGhguNjtPt/BRs5HhPbnZecTHTadtxOhj020BvF9fcb0a3g1fNDPthIsP+NakeceR0y5l2T8At4WNPF0h5+SHfqKUagRsjfWGwuN6yLpK/UaiwxkUvq2HDAQsKYpWXtpO5pCBgB3LjEKv/Ln+tgX0++NrUAOqelIP+FwpNpm7NJoEHdFgL9nrl9bThX79+f719Opb0ZWg9Gg468lGHVNJiC5NpRoaJGolGTvoUxs6rHwaUc1MaV7zC4/+Ax2VRTbNpe1fk23xGvS5Hzo0fBpb4h3LswXnuTRTAbry+Izc71jlhs7Js9VA03y484u29XWg6OySTYbPs9fJyPoygVdxW+lg1+YyOKIv8rmCPphf5B59s9M7OLIUcBDSiuroo379mqwQIS3OSZvSHD4+Wu/2nyedfu0+QAUOm4RLTFua4WaYh4GpLgSshznnZnswAuVfTlS7Um4PiEdxFRzMVrQ1kBp+oS1ZIDf8SHsqB8Nj2ge7dRakIiip4RfUiQZShr5FrWRPqHoK2/+OUPUL10mK0VPkNXEfukQtsNjnRPVAnC0pnXtIe/cyU8PHevfrHRs3r5jT/V48Euw78X8k0XC6BS5taJ7qi0cuGLpmHSfFmz10z03xxvMSuPTP5GlzNLtuuKvZ9bet55JoxPDApYgRw3Ed2b1/ZvcGlv+K4biG5e13VMz9N5pv/xFpqVIm6NOb2xBhqpE9NBO/0SbQKVYIE0ObjlenA6LYEA0sv7EPQFIzq8P28HmmZk+TAbL8RlUBQb7U7v8vkMnXiQ1ievWJbRtMea8hAwFLG9UGTZjLkIGAJXSYg6YafRywIxhibXDIADcndA7MLM/F/4BwkzrXhU0TRqekUIGLdCnShSZLQkeelEOz6AvlNZRDJze0beqIuslSQTgXGFNq8VuO7kunA3NzZ29Bq59Hs7MF21zAhPadt/hq7uO1uSfaL1t8MtXvlnjfUI/Xwe9l8nsV/V5kv2rgV4n8qqBfBfar/izzqAabZx4c61lWli941sMyrpf7tgrPuHi2F04GT3ML2/NjmgaWy3G96kXCDHtrYKnV1gKz+/T6+9i7md1znUVB0T8tnQXb1aTf+2/7xMaro/Ls5vw6Sb8u1q+D9uze/SYHflMLv4mJ57TGb1LkN6XynJD5Tec8J4MdmfD8xenjjbuNKFMWzCZVJHE4XmiSCD+yy1QdJdrEYnapcuErq8teTBtoH+Z7zW+g5TE3wPP3fWrZ0DyYwEvbwiHjucS+Lhmw8ESyqhkwm5Y70ZZpuZy6qotPYuGKaqesuxXx5YaofcmzAldv5a9r1+3YULRbO1TwhGNZf9fx2epttVrPBOyykNwUv3Rdph7ObtjZ5JH+dpD/itxv/dTx67//A4PQhxCh1koOAAAAAElFTkSuQmCC", "122:198"],
+  ["data:image/png;base64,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", "122:198"],
+  ["data:image/png;base64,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", "240:198"]
+];
+
+// src/ui/brand.js
+var scrimDown = () => SCRIM_DOWN;
+var scrimTop = () => SCRIM_TOP;
+var scrimRight = () => SCRIM_RIGHT;
+var numberArt = (n) => {
+  const a = NUMBERS[Math.trunc(Number(n)) - 1];
+  return a ? { url: a[0], aspect: a[1] } : null;
+};
+
+// src/ui/shell.js
+var PILL_TOP = 8;
+var PILL_H = 48;
+var SEARCH_RIGHT = 56;
+var TV_RIGHT = 96;
+var SIZES = [16, 24, 32, 40, 48, 64, 80, 96, 120, 160, 200, 240, 320, 400, 480, 560, 640];
+var SPACES = [0, 4, 8, 12, 16, 24, 32, 48];
+var snap = (n) => SIZES.find((x) => x >= n) || SIZES[SIZES.length - 1];
+var sp = (n) => {
+  const v = SPACES.find((x) => x >= n);
+  return v === void 0 ? SPACES[SPACES.length - 1] : v;
+};
+var SECTIONS = [
+  { id: "home", label: "Inicio", labelEn: "Home" },
+  { id: "kind.m", label: "Pel\xEDculas", labelEn: "Movies" },
+  { id: "kind.s", label: "Series", labelEn: "Series" },
+  { id: "cat.1", label: "Anime", labelEn: "Anime" },
+  { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" }
+];
+var NAV_RE = /^nav\.(home|menu|seen|cat\.1|kind\.[ms])$/;
+var navSection = (name) => {
+  const m = typeof name === "string" ? NAV_RE.exec(name) : null;
+  return m ? m[1] : null;
+};
+var isSection = (id) => id === "menu" || SECTIONS.some((s) => s.id === id);
+var searchGo = (c) => c.searchHere ? { go: { search: { q: "" } } } : { go: { searchScreen: true } };
+var twin2 = (es, en, k = "labelText") => ({ [k]: es, [k + "En"]: en });
+var mark = (h) => ({ type: "Image", key: "logo", url: LOGO, aspect: LOGO_ASPECT, fit: "contain", h, alt: "HDFull", altEn: "HDFull" });
+var iconButton2 = (key, icon, es, en, onPressed) => ({ type: "IconButton", key, icon, ...twin2(es, en), ...twin2(es, en, "tooltip"), onPressed });
+var logoBadge = (top, left) => ({
+  type: "Row",
+  key: "headerLogo",
+  crossAxisAlignment: "center",
+  radius: "large",
+  background: "surface",
+  padding: { top: 4, bottom: 4, start: 12, end: 12 },
+  h: PILL_H,
+  positioned: { top, left },
+  children: [mark(40)]
+});
+function navChips(section2) {
+  return { type: "SingleChildScrollView", key: "navChips", direction: "horizontal", children: [
+    { type: "Row", key: "navChipsRow", gap: 8, children: SECTIONS.map((s) => ({
+      type: "Row",
+      key: "chip." + s.id,
+      radius: "full",
+      padding: { top: 12, bottom: 12, start: 12, end: 12 },
+      background: s.id === section2 ? "primary" : "surface",
+      onTap: "nav." + s.id,
+      children: [{ type: "Text", key: "chipT." + s.id, style: "label", ...twin2(s.label, s.labelEn, "text") }]
+    })) }
+  ] };
+}
+function searchHolder(top, right, SEARCH) {
+  return {
+    type: "Stack",
+    key: "searchHolder",
+    w: PILL_H,
+    h: PILL_H,
+    radius: "full",
+    background: "surface",
+    positioned: { top, right },
+    children: [iconButton2("searchButton", "search", "Buscar", "Search", SEARCH)]
+  };
+}
+var refreshButton = () => iconButton2("refreshButton", "refresh", "Recargar", "Reload", "refreshCatalog");
+function refreshHolder(top, right) {
+  return {
+    type: "Stack",
+    key: "refreshHolder",
+    w: PILL_H,
+    h: PILL_H,
+    radius: "full",
+    background: "surface",
+    positioned: { top, right },
+    children: [refreshButton()]
+  };
+}
+function tvNav(section2, SEARCH) {
+  const s = (id) => SECTIONS.find((x) => x.id === id);
+  const tab = (id) => ({ value: id, ...twin2(s(id).label, s(id).labelEn, "label") });
+  const tabs = ["home", "kind.m", "kind.s", "cat.1"].map(tab).concat({ value: "menu", label: "M\xE1s", labelEn: "More" });
+  const value = tabs.some((t2) => t2.value === section2) ? { value: section2 } : {};
+  return { type: "Row", key: "tvNav", gap: 8, crossAxisAlignment: "center", children: [
+    { ...mark(32), key: "tvBrand" },
+    { type: "tabs", key: "tvTabs", flex: 1, divider: false, onChange: "nav", tabs, ...value },
+    iconButton2("nav-search", "search", "Buscar", "Search", SEARCH),
+    iconButton2("nav-refresh", "refresh", "Recargar", "Reload", "refreshCatalog")
+  ] };
+}
+function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back = [], leading } = {}) {
+  const c = caps(ctx);
+  const SEARCH = ctx && ctx.state && ctx.state.searchWait ? "searchWait" : searchGo(c);
+  const tv = ctx && ctx.device === "tv";
+  const nodes = Array.isArray(body) ? body : [body];
+  const { insets } = c;
+  const top = insets.top + PILL_TOP;
+  const fill2 = { top: 0, left: 0, right: 0, bottom: 0 };
+  if (c.immersive || tv && !inset) {
+    const head = tv ? PILL_TOP + 56 : top + PILL_H + PILL_TOP;
+    const content = inset ? [{ type: "Column", key: "cineBody", positioned: fill2, children: [
+      { type: "Spacer", key: "cineTop", h: snap(head) },
+      { type: "Column", key: "cineContent", flex: 1, padding: { start: sp(insets.left), end: sp(insets.right), bottom: sp(insets.bottom) }, children: nodes }
+    ] }] : nodes;
+    const floating = tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [logoBadge(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
+    const topScrim = tv ? [{ type: "Image", key: "tvScrimTop", url: scrimTop(), fit: "cover", alt: "", altEn: "", h: snap(140 + insets.top), positioned: { top: 0, left: 0, right: 0, height: snap(140 + insets.top) } }] : [];
+    return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back, ...topScrim, ...content, ...floating] } };
+  }
+  if (tv) {
+    return { type: "Scaffold", ...root, body: { type: "Column", key: "cine", children: [tvNav(section2, SEARCH), { type: "Column", key: "cineContent", flex: 1, children: nodes }] } };
+  }
+  const appBar = {
+    type: "AppBar",
+    mergeWithKinoBar: true,
+    dense: true,
+    divider: false,
+    leading: { type: "IconButton", key: "close", icon: "arrow_back", ...twin2("Atr\xE1s", "Back"), onPressed: leading || root.onBack || { go: { close: true } } },
+    title: mark(32),
+    actions: [
+      refreshButton(),
+      iconButton2("searchButton", "search", "Buscar", "Search", SEARCH),
+      iconButton2("settingsButton", "settings", "Ajustes", "Settings", "openSettings")
+    ]
+  };
+  return { type: "Scaffold", ...root, appBar, body: { type: "Column", key: "cine", children: nodes } };
+}
+
+// src/ui/names.js
+var EN = {
+  "Acci\xF3n": "Action",
+  Aventura: "Adventure",
+  "Animaci\xF3n": "Animation",
+  Comedia: "Comedy",
+  Crimen: "Crime",
+  Documental: "Documentary",
+  Familia: "Family",
+  "Fantas\xEDa": "Fantasy",
+  Historia: "History",
+  Terror: "Horror",
+  "M\xFAsica": "Music",
+  Misterio: "Mystery",
+  "Ciencia ficci\xF3n": "Science fiction",
+  Suspenso: "Thriller",
+  "B\xE9lica": "War",
+  Infantil: "Kids",
+  Anime: "Anime"
+};
+function nameOf(code, es = true) {
+  const name = String(code) === "anime" ? "Anime" : String(code);
+  return es ? name : EN[name] || name;
+}
+var LANGS = "LESO";
+var langsOf = (letters) => typeof letters === "string" ? [...LANGS].filter((c) => letters.includes(c)).join("") : "";
+
+// src/ui/hero.js
+var MAX_HERO = 5;
+var HERO_H = 480;
+var KIND_ROW = { m: "home.2", s: "home.3" };
+var KIND_NAME = { movie: ["Pel\xEDcula", "Movie"], series: ["Serie", "Series"] };
+var LANG_NAME = { L: ["Latino", "Latin Spanish"], E: ["Castellano", "Castilian"], S: ["Subtitulado", "Subtitled"], O: ["Original", "Original"] };
+function langLine(l, es = true) {
+  return [...langsOf(l)].map((c) => LANG_NAME[c][es ? 0 : 1]).join(" \xB7 ");
+}
+function lineOf(data, c) {
+  const [kes, ken] = KIND_NAME[c.kind] || KIND_NAME.movie;
+  const g = data && data.genre && data.genre[c.id] ? data.genre[c.id] : 0;
+  const l = data && data.lang ? data.lang[c.id] : "";
+  return {
+    g,
+    sub: [kes, c.year, g ? nameOf(g, true) : null].filter(Boolean).join(" \xB7 "),
+    subEn: [ken, c.year, g ? nameOf(g, false) : null].filter(Boolean).join(" \xB7 "),
+    langs: langLine(l, true),
+    langsEn: langLine(l, false)
+  };
+}
+function trendingOf(data, kind) {
+  const rows = data && Array.isArray(data.rows) ? data.rows : [];
+  const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;
+  for (const id of [KIND_ROW[kind], "home.1"]) {
+    const row = id && rows.find((r) => r.id === id);
+    const items = row ? row.items.filter((c) => !want || c.kind === want) : [];
+    if (items.length) return items;
+  }
+  return [];
+}
+function historySlides(data, kind) {
+  if (!data || data.noMoods || !Array.isArray(data.rows)) return [];
+  const seen = data.rows.find((r) => r.id === "seen");
+  const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;
+  return seen ? seen.items.filter((c) => c && c.backdrop && (!want || c.kind === want)).slice(0, MAX_HERO) : [];
+}
+function heroSlides(data, kind) {
+  const hist = historySlides(data, kind);
+  if (hist.length) {
+    return hist.map((c) => {
+      const l = lineOf(data, c);
+      const ep = c.badges && c.badges[0] ? c.badges[0] : "";
+      return {
+        id: c.id,
+        ref: c.ref,
+        kind: c.kind,
+        title: c.title,
+        backdrop: c.backdrop,
+        logo: data.logo ? data.logo[c.id] : void 0,
+        ...l,
+        sub: [l.sub, ep].filter(Boolean).join(" \xB7 "),
+        subEn: [l.subEn, ep].filter(Boolean).join(" \xB7 "),
+        tag: "SIGUE VIENDO",
+        tagEn: "CONTINUE"
+      };
+    });
+  }
+  const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;
+  const withPic = (l) => l.filter((c) => c && c.backdrop);
+  let list = withPic(trendingOf(data, kind));
+  let curated = list.length > 0;
+  if (!curated) list = withPic((data && Array.isArray(data.fresh) ? data.fresh : []).filter((c) => !want || c.kind === want));
+  return list.slice(0, MAX_HERO).map((c, i) => {
+    return {
+      id: c.id,
+      ref: c.ref,
+      kind: c.kind,
+      title: c.title,
+      backdrop: c.backdrop,
+      logo: data && data.logo ? data.logo[c.id] : void 0,
+      ...lineOf(data, c),
+      tag: curated ? `TENDENCIA #${i + 1}` : "NUEVO",
+      tagEn: curated ? `TRENDING #${i + 1}` : "NEW"
+    };
+  });
+}
+var twin3 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var titleGo = (s) => ({ ref: s.ref, kind: s.kind, id: s.id, title: s.title });
+function watchAction(s) {
+  return { go: { play: titleGo(s) } };
+}
+var FILL = { top: 0, left: 0, right: 0, bottom: 0 };
+function slide(s, c) {
+  const pad = (side) => 20 + c.insets[side];
+  return { type: "Stack", key: "slide-" + s.id, h: HERO_H, onTap: { go: { title: titleGo(s) } }, children: [
+    { type: "Image", key: "slideImage-" + s.id, url: s.backdrop, fit: "cover", h: HERO_H, alt: s.title, altEn: s.title, positioned: FILL },
+    { type: "Image", key: "scrim-" + s.id, url: scrimDown(), fit: "cover", h: 240, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 240 } },
+    { type: "Column", key: "slideText-" + s.id, gap: 12, positioned: { left: pad("left"), right: pad("right"), bottom: 16 }, children: [
+      { type: "Row", key: "slideTagBox-" + s.id, alignSelf: "start", padding: { x: 8, y: 4 }, radius: "small", background: "primary", children: [
+        { type: "Text", key: "slideTag-" + s.id, style: "label", bold: true, ...twin3(s.tag, s.tagEn) }
+      ] },
+      s.logo ? { type: "Image", key: "slideLogo-" + s.id, url: s.logo, aspect: "3:1", fit: "contain", h: 96, alignSelf: "start", alt: s.title, altEn: s.title } : { type: "Text", key: "slideTitle-" + s.id, style: "h1", bold: true, maxLines: 2, text: s.title, textEn: s.title },
+      { type: "Text", key: "slideSub-" + s.id, style: "caption", color: "muted", maxLines: 1, text: s.sub, textEn: s.subEn },
+      ...s.langs ? [{ type: "Text", key: "slideLangs-" + s.id, style: "caption", color: "muted", maxLines: 1, text: s.langs, textEn: s.langsEn }] : [],
+      { type: "Row", key: "slideButtons-" + s.id, gap: 8, crossAxisAlignment: "center", children: [
+        { type: "ElevatedButton", key: "watch-" + s.id, flex: 1, icon: "play", ...twin3("Ver ahora", "Watch now", "labelText"), onPressed: watchAction(s) },
+        { type: "TextButton", key: "info-" + s.id, ...twin3("M\xE1s info", "More info", "labelText"), onPressed: { go: { title: titleGo(s) } } }
+      ] }
+    ] }
+  ] };
+}
+function heroView(ctx, slides) {
+  const c = caps(ctx);
+  const nodes = slides.map((s) => slide(s, c));
+  return nodes.length === 1 ? nodes[0] : { type: "PageView", key: "hero" + nodes.length, autoPlayMs: 6e3, h: HERO_H, children: nodes };
+}
+var heroSkeleton2 = () => ({ type: "Skeleton", key: "heroSkeleton", shape: "block", height: HERO_H });
+
+// src/ui/rows.js
+var TOP_N = 10;
+var twin4 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var slug = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
+var heading = (key, es, en) => ({ type: "Text", key, style: "h5", bold: true, ...twin4(es, en) });
+function top10(data, kind) {
+  const items = trendingOf(data, kind);
+  return items.length >= TOP_N ? items.slice(0, TOP_N) : [];
+}
+var railItems = (items, wide = false) => items;
+function railNode(row, { wide = false, focus } = {}) {
+  const items = railItems(row.items, wide);
+  const key = "rail-" + slug(row.id);
+  const titleEn = row.titleEn || row.title;
+  if (!focus) return { type: "titleRail", key, title: row.title, titleEn, ...row.ref ? { ref: row.ref } : {}, items };
+  const more = row.ref ? [{
+    type: "titleCard",
+    key: key + "-more",
+    size: wide ? "large" : "medium",
+    onTap: { go: { browse: { ref: row.ref, title: row.title, titleEn } } },
+    item: { id: key + "-more", ref: key + "-more", title: "Ver todo", kind: "movie" }
+  }] : [];
+  return { type: "Column", key, gap: 8, children: [
+    { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin4(row.title, titleEn) },
+    { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
+      ...items.map((it, i) => ({ type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })),
+      ...more
+    ] }
+  ] };
+}
+var titleGo2 = (c) => ({ ref: c.ref, kind: c.kind, id: c.id, title: c.title });
+function top10Node(items, { h = 160, focus } = {}) {
+  const numH = snap(h * 0.75);
+  const posterW = Math.round(h * 2 / 3);
+  const cell = (c, i) => {
+    const art = numberArt(i + 1);
+    const numW = art ? Math.round(numH * art.aspect.split(":")[0] / art.aspect.split(":")[1]) : numH;
+    const lap = Math.round(numW * 0.45);
+    const num = art ? { type: "Image", key: "topN-" + c.id, url: art.url, aspect: art.aspect, fit: "contain", h: numH, w: snap(numW), alt: String(i + 1), altEn: String(i + 1), positioned: { left: 0, bottom: 0 } } : { type: "Text", key: "topN-" + c.id, style: "hero", bold: true, color: "muted", text: String(i + 1), textEn: String(i + 1), positioned: { left: 0, bottom: 0 } };
+    const poster = c.poster || c.backdrop ? [{ type: "Image", key: "topPoster-" + c.id, url: c.poster || c.backdrop, aspect: "2:3", fit: "cover", h, w: snap(posterW), radius: "medium", alt: c.title, altEn: c.title, positioned: { left: numW - lap, top: 0 } }] : [];
+    return { type: "Stack", key: "top-" + c.id, w: snap(numW - lap + posterW), h, onTap: { go: { title: titleGo2(c) } }, ...focus ? { focusData: focus(c) } : {}, children: [...poster, num] };
+  };
+  return { type: "Column", key: "top10", gap: 8, children: [
+    heading("top10Title", "Top 10 de la semana", "This week's Top 10"),
+    { type: "SingleChildScrollView", key: "top10Row", direction: "horizontal", gap: 16, children: items.map(cell) }
+  ] };
+}
+function homeRows(data, kind, { focus, topH, keepSeen = false } = {}) {
+  const rows = data && Array.isArray(data.rows) ? data.rows : [];
+  const out = [];
+  const seen = rows.find((r) => r.id === "seen");
+  if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
+  const top = top10(data, kind);
+  if (top.length) out.push(top10Node(top, { ...topH ? { h: topH } : {}, focus }));
+  for (const r of rows) if (r.id !== "seen" && !/^(home|sec)\./.test(r.id) && r.items.length) out.push(railNode(r, { focus }));
+  return out;
+}
+
+// src/ui/home.js
+var HOME_TICK = "homeTick";
+var HOME_RETRY = "homeRetry";
+var LOAD_MS = 1e3;
+var gen = (state) => {
+  const n = Math.trunc(Number(state && state.homeGen));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+var homeTickEvent = (state) => gen(state) > 0 ? `${HOME_TICK}.${gen(state)}` : HOME_TICK;
+var isHomeTick = (name) => /^homeTick(\.\d+)?$/.test(String(name));
+var nextHomeGen = (state) => gen(state) + 1;
+var loadRoot = (state, waiting = false) => state && state.homeLoad || waiting ? { every: { ms: LOAD_MS, event: homeTickEvent(state) } } : {};
+var railSkeleton2 = (n) => ({ type: "Column", key: "skel" + n, gap: 8, children: [
+  { type: "Skeleton", key: `skelT${n}`, shape: "line", width: 120 },
+  { type: "Row", key: `skelR${n}`, gap: 12, children: [1, 2, 3].map((i) => ({ type: "Skeleton", key: `sk${n}c${i}`, shape: "card", flex: 1 })) }
+] });
+var sectionRoot = (state, section2, waiting = false) => ({ ...loadRoot(state, waiting), ...section2 === "home" ? {} : { onBack: "nav.home" } });
+var pctOf = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 var thousands = (n, sep) => String(Math.max(0, Math.trunc(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-function importingCard({ phase, done = 0, total = 0 }) {
-  if (phase === "failed") return [{
+var importingRows = (state) => {
+  if (state && state.importFailed) return [{
     type: "MaterialBanner",
     key: "importingFailed",
     role: "error",
@@ -953,9 +1347,11 @@ function importingCard({ phase, done = 0, total = 0 }) {
     textEn: "We could not download the catalog.",
     action: { label: "Reintentar", labelEn: "Retry", onTap: "download" }
   }];
-  const importing2 = phase === "importing";
-  const t2 = Math.max(0, Number(total) || 0), d = Math.min(t2, Math.max(0, Number(done) || 0));
-  const pct = t2 ? Math.min(99, Math.floor(d / t2 * 100)) : 0;
+  const importing2 = !!(state && state.importing), updating = !importing2 && !!(state && state.updating);
+  if (!importing2 && !updating) return [];
+  const pct = pctOf(state.importPct);
+  const total = Number(state.importTotal) || 0;
+  const done = Math.min(total, Number(state.importTitles) || 0);
   const head = importing2 ? [`Descargando cat\xE1logo\u2026 ${pct} %`, `Downloading catalog\u2026 ${pct} %`] : ["Descargando cat\xE1logo\u2026", "Downloading catalog\u2026"];
   return [{ type: "Card", key: "importing", variant: "filled", children: [{ type: "Column", key: "importingIn", padding: 16, gap: 8, children: [
     { type: "Row", key: "importingHead", gap: 8, crossAxisAlignment: "center", children: [
@@ -963,12 +1359,12 @@ function importingCard({ phase, done = 0, total = 0 }) {
       { type: "Text", key: "importingText", style: "label", bold: true, flex: 1, text: head[0], textEn: head[1] }
     ] },
     { type: "LinearProgressIndicator", key: "importingBar", ...importing2 ? { value: pct / 100 } : {} },
-    ...importing2 && t2 ? [{
+    ...importing2 && total ? [{
       type: "Text",
       key: "importingCount",
       style: "label",
-      text: `${thousands(d, ".")} de ${thousands(t2, ".")} t\xEDtulos`,
-      textEn: `${thousands(d, ",")} of ${thousands(t2, ",")} titles`
+      text: `${thousands(done, ".")} de ${thousands(total, ".")} t\xEDtulos`,
+      textEn: `${thousands(done, ",")} of ${thousands(total, ",")} titles`
     }] : [],
     {
       type: "Text",
@@ -979,6 +1375,364 @@ function importingCard({ phase, done = 0, total = 0 }) {
       textEn: "You can start watching while it finishes downloading."
     }
   ] }] }];
+};
+function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
+  const c = caps(ctx);
+  const state = ctx && ctx.state || {};
+  const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
+  const slides = data ? heroSlides(data, kind) : [];
+  const failed = !data && state.homeFailed === true;
+  const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton2();
+  const rows = [...importingRows(state), ...data ? homeRows(data, kind) : failed ? [{
+    type: "MaterialBanner",
+    key: "loadFailed",
+    role: "error",
+    text: "No pudimos cargar el cat\xE1logo.",
+    textEn: "We could not load the catalog.",
+    action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY }
+  }] : [railSkeleton2(1), railSkeleton2(2)]];
+  const body = { type: "SingleChildScrollView", key: "home-scroll", ...c.immersive || ctx && ctx.device === "tv" ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }, children: [
+    head,
+    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...rows] },
+    { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
+  ] };
+  return shell(ctx, { section: section2, body, root: sectionRoot(state, section2, !data && !failed), inset: false });
+}
+
+// src/ui/tv.js
+var INFO_H = 240;
+var NAV_CLEAR = 64;
+var POSTER_H = 160;
+var FILL2 = { top: 0, left: 0, right: 0, bottom: 0 };
+function focusDataOf(data, card2, withLogo = false) {
+  const l = lineOf(data, card2);
+  return {
+    ...card2.backdrop ? { backdrop: card2.backdrop } : {},
+    title: card2.title,
+    titleEn: card2.title,
+    subtitle: [l.sub, l.langs].filter(Boolean).join(" \xB7 "),
+    subtitleEn: [l.subEn, l.langsEn].filter(Boolean).join(" \xB7 "),
+    ref: card2.ref,
+    kind: card2.kind,
+    id: card2.id,
+    ...withLogo && data && data.logo && data.logo[card2.id] ? { logo: data.logo[card2.id] } : {}
+    // the title's logo (caps focusLogo)
+  };
+}
+function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
+  if (!data) return homeView(ctx, data, { section: section2, kind });
+  const c = caps(ctx);
+  const fd = c.focusDetails;
+  const side = sp(48 + c.insets.left);
+  const slides = heroSlides(data, kind);
+  let first = null;
+  let firstBackdrop = "";
+  const fl = fd && c.focusLogo;
+  let firstLogo = "";
+  const focus = (card2) => {
+    const f = focusDataOf(data, card2, fl);
+    if (!first) first = { card: card2, f };
+    if (!firstBackdrop && f.backdrop) firstBackdrop = f.backdrop;
+    if (!firstLogo && f.logo) firstLogo = f.logo;
+    return f;
+  };
+  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, ...fd ? { focus } : {} });
+  const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card } : slides[0] ? { title: slides[0].title, sub: [slides[0].sub, slides[0].langs].filter(Boolean).join(" \xB7 "), subEn: [slides[0].subEn, slides[0].langsEn].filter(Boolean).join(" \xB7 "), backdrop: slides[0].backdrop, slide: slides[0] } : null;
+  const slot = (name) => fd ? { focusSlot: name } : {};
+  const backdrop = lead && (lead.backdrop || (fd ? firstBackdrop || (slides.find((s) => s.backdrop) || {}).backdrop : "")) || "";
+  const back = [
+    ...lead && backdrop ? [{ type: "Image", key: "tvBackdrop", url: backdrop, fit: "cover", alt: lead.title, altEn: lead.title, positioned: FILL2, ...slot("backdrop") }] : [],
+    { type: "Image", key: "tvScrimRight", url: scrimRight(), fit: "cover", alt: "", altEn: "", positioned: FILL2 },
+    { type: "Image", key: "tvScrimDown", url: scrimDown(), fit: "cover", h: 320, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 320 } }
+  ];
+  const info = { type: "Column", key: "tvHead", padding: { top: 0, bottom: 0, start: side, end: 0 }, positioned: { top: 0, left: 0, right: 0, height: INFO_H }, children: [
+    { type: "Spacer", key: "tvHeadTop", h: NAV_CLEAR },
+    ...lead ? [{ type: "Column", key: "tvHeadText", w: 560, gap: 8, children: [
+      // the title's logo where no slot drives the title (Kino's title slot is text only)
+      // with focusLogo: a logo slot (Kino shows it and hides the title text while the focused title has one); the picture at first is the
+      // first card's logo, else the first any card has
+      ...fl && (first && first.f.logo || firstLogo) ? [{ type: "Image", key: "tvLogoSlot", url: first && first.f.logo || firstLogo, fit: "contain", w: 320, h: 120, alignSelf: "start", alt: lead.title, altEn: lead.title, focusSlot: "logo" }] : [],
+      !fd && lead.slide && lead.slide.logo ? { type: "Image", key: "tvLogo", url: lead.slide.logo, aspect: "3:1", fit: "contain", h: 120, alignSelf: "start", alt: lead.title, altEn: lead.title } : { type: "Text", key: "tvTitle", style: "h1", bold: true, maxLines: 1, text: lead.title, textEn: lead.title, ...slot("title") },
+      { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: lead.sub, textEn: lead.subEn, ...slot("subtitle") }
+    ] }] : []
+  ] };
+  const list = {
+    type: "SingleChildScrollView",
+    key: "tvRows",
+    gap: 24,
+    padding: { top: 0, bottom: 24, start: side, end: sp(16 + c.insets.right) },
+    positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 },
+    children: [...importingRows(ctx && ctx.state), ...rows]
+  };
+  return shell(ctx, { section: section2, body: [info, list], back, root: sectionRoot(ctx && ctx.state, section2), inset: false });
+}
+
+// src/ui/section.js
+var MIN_ROW = 3;
+var KIND = { "kind.m": ["m", "movie"], "kind.s": ["s", "series"] };
+var CAT_RE = /^cat\.(1)$/;
+var twin5 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var tails = (data, prefix, as) => data.rows.filter((r) => r.id.startsWith(prefix) && r.items.length).map((r) => ({ ...r, id: as + r.id.slice(prefix.length) }));
+function sectionData(data, key) {
+  if (!data || !Array.isArray(data.rows)) return null;
+  if (key === "home") return data;
+  const k = KIND[key];
+  if (k) {
+    const own = data.rows.filter((r) => !r.id.startsWith("sec.")).map((r) => ({ ...r, was: r.items.length, items: r.items.filter((c) => c.kind === k[1]) })).filter((r) => r.items.length > 0 && (r.items.length === r.was || r.items.length >= (/^(seen|home[.])/.test(r.id) ? 1 : MIN_ROW))).map(({ was, ...r }) => r);
+    return { ...data, rows: [...own, ...tails(data, "sec." + k[0] + ".genre.", "genre.")], fresh: data.fresh.filter((c) => c.kind === k[1]) };
+  }
+  const m = CAT_RE.exec(key);
+  if (!m) return null;
+  const isAnime = (c) => !!(data.genre && data.genre[c.id] === "anime");
+  const rows = data.rows.filter((r) => r.id === "seen" || !/^(home|sec)\./.test(r.id)).map((r) => ({ ...r, items: r.items.filter(isAnime) })).filter((r) => r.items.length);
+  const pics = [...rows.filter((r) => r.id !== "seen").flatMap((r) => r.items), ...data.fresh.filter(isAnime)].filter((c) => c.backdrop);
+  return { ...data, rows, fresh: pics.filter((c, i) => pics.findIndex((x) => x.id === c.id) === i), noMoods: true };
+}
+var emptyView = (ctx, section2) => shell(ctx, { section: section2, root: sectionRoot(ctx && ctx.state, section2), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
+  { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin5("Todav\xEDa no hay t\xEDtulos aqu\xED.", "No titles here yet.") },
+  { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin5("Vuelve cuando termine de importarse el cat\xE1logo.", "Come back when the catalog has finished importing.") }
+] } });
+function sectionView(ctx, data, key) {
+  const d = sectionData(data, key);
+  const kind = KIND[key] ? KIND[key][0] : void 0;
+  const view = ctx && ctx.device === "tv" ? tvHomeView : homeView;
+  if (data && d && !d.rows.length && !d.fresh.length) return emptyView(ctx, key);
+  return view(ctx, d, { section: key, kind });
+}
+function seenView(ctx, data) {
+  const c = caps(ctx);
+  const state = ctx && ctx.state || {};
+  const row = data && Array.isArray(data.rows) ? data.rows.find((r) => r.id === "sec.seen") || data.rows.find((r) => r.id === "seen") : null;
+  const items = row ? row.items : [];
+  const tv = ctx && ctx.device === "tv";
+  const heading2 = { type: "Text", key: "seenTitle", style: "h4", bold: true, ...twin5("Seguir viendo", "Continue watching") };
+  const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
+  const content = !data ? [{ type: "Skeleton", key: "seenSkeleton", shape: "block", height: 160 }] : !items.length ? [{ type: "Text", key: "seenEmpty", color: "muted", ...twin5("A\xFAn no has visto nada. Lo que reproduzcas aparece aqu\xED.", "You have not watched anything yet. What you play shows up here.") }] : [{ type: "titleGrid", key: "seenGrid", items, columns: tv ? 6 : 3, flex: 1, done: true }];
+  const body = { type: "Column", key: "seenPage", flex: 1, gap: 12, padding: side, children: [...importingRows(state), heading2, ...content] };
+  return shell(ctx, { section: "seen", body, root: sectionRoot(state, "seen", !data && state.homeFailed !== true) });
+}
+var CACHE_MAX = 24;
+var cache = /* @__PURE__ */ new Map();
+var dataVersion = (data) => data ? JSON.stringify([data.at, data.cat, data.cur, data.seenAt, data.hidden]) : "none";
+var cacheKey = (ctx, section2, data) => JSON.stringify([section2, ctx && ctx.device || "phone", caps(ctx), dataVersion(data)]);
+function sectionTree(ctx, data, section2) {
+  if (section2 !== "home" && section2 !== "seen" && !KIND[section2] && !CAT_RE.test(section2)) section2 = "home";
+  const build = () => section2 === "home" ? (ctx && ctx.device) === "tv" ? tvHomeView(ctx, data) : homeView(ctx, data) : section2 === "seen" ? seenView(ctx, data) : sectionView(ctx, data, section2);
+  const state = ctx && ctx.state || {};
+  if (!data || state.homeLoad || state.importing || state.updating || state.importFailed || state.homeFailed) return build();
+  const key = cacheKey(ctx, section2, data);
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const tree = build();
+  cache.set(key, tree);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  return tree;
+}
+
+// src/ui/menu.js
+var ICONS = { home: "home", "kind.m": "movie", "kind.s": "tv", "cat.1": "star", seen: "bookmark" };
+var TV_TABS = ["home", "kind.m", "kind.s", "cat.1"];
+var twin6 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var fromOf = (state) => state && typeof state.from === "string" && SECTIONS.some((s) => s.id === state.from && s.id !== "menu") ? state.from : "home";
+function menuView(ctx) {
+  const c = caps(ctx);
+  const from = fromOf(ctx && ctx.state);
+  const tile = (key, icon, es, en, onTap, here) => ({
+    type: "ListTile",
+    key,
+    leading: { type: "Icon", key: key + "-icon", name: icon },
+    ...twin6(es, en, "title"),
+    onTap,
+    ...here ? { trailing: { type: "Icon", key: key + "-here", name: "check" } } : {}
+  });
+  const body = { type: "SingleChildScrollView", key: "menu", flex: 1, padding: { top: 0, bottom: 0, start: sp(8 + c.insets.left), end: sp(8 + c.insets.right) }, children: [
+    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin6("Men\xFA", "Menu") },
+    ...SECTIONS.filter((s) => !(ctx && ctx.device === "tv" && TV_TABS.includes(s.id))).map((s) => tile("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
+    tile("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
+  ] };
+  return shell(ctx, { section: "menu", body, root: { onBack: "nav." + from } });
+}
+
+// src/data/seen.js
+var KEY3 = "seen2";
+var SEEN_MAX = 40;
+function seenRefs() {
+  try {
+    const l = JSON.parse(kino.storage.get(KEY3) || "[]");
+    return Array.isArray(l) ? l.filter((r) => typeof r === "string").slice(0, SEEN_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+function noteSeen(ref) {
+  const m = /^(?:([ms]):([^:]+)|e:([^:]+):\d+:\d+)$/.exec(String(ref || ""));
+  if (!m) return;
+  const r = m[1] ? `${m[1]}:${m[2]}` : `s:${m[3]}`;
+  try {
+    kino.storage.set(KEY3, JSON.stringify([r, ...seenRefs().filter((x) => x !== r)].slice(0, SEEN_MAX)));
+  } catch {
+  }
+}
+
+// src/data/home.js
+var KEY4 = "home2";
+var MAX_AGE_MS = 10 * 60 * 1e3;
+var PARTIAL_AGE_MS = 30 * 1e3;
+var limits = { maxChars: 9e5 };
+var RECENT_N = 12;
+var GENRE_ROWS = 6;
+var GENRE_N = 10;
+var TREND_N = 20;
+var FRESH_N = 20;
+var HERO_N = 5;
+var IMG = "https://image.tmdb.org/t/p/w500";
+var DAY = 24 * 3600 * 1e3;
+var memo2 = (
+  /** @type {HomeData | null} */
+  null
+);
+var catKey = () => JSON.stringify([kino.storage.get("catVersion"), kino.storage.get("catAt")]);
+var seenKey = () => seenRefs().join(",");
+function readHome() {
+  if (memo2) return memo2;
+  try {
+    const s = kino.storage.get(KEY4), d = s && JSON.parse(s);
+    if (d && Array.isArray(d.rows) && Array.isArray(d.fresh)) memo2 = d;
+  } catch {
+  }
+  return memo2 || preHome();
+}
+function homeStale() {
+  const d = readHome();
+  if (!d) return true;
+  if (d.pre) return !!kino.storage.get("catVersion");
+  return Date.now() - Number(d.at) > MAX_AGE_MS || d.cat !== catKey() || (d.seen || "") !== seenKey() || d.partial === true && Date.now() - Number(d.at) > PARTIAL_AGE_MS;
+}
+var mix = (a, b) => {
+  const o = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i < a.length) o.push(a[i]);
+    if (i < b.length) o.push(b[i]);
+  }
+  return o;
+};
+async function logoFor(c) {
+  const key = "logo2:" + c.id;
+  try {
+    const hit = kino.storage.get(key);
+    if (hit !== null && hit !== void 0) return hit;
+  } catch {
+  }
+  let url = "";
+  try {
+    const r = await kino.tmdb(`/${c.kind === "series" ? "tv" : "movie"}/${c.ids.tmdb}/images`, { include_image_language: "es,en,null" });
+    const l = (r.logos || []).find((x) => x && x.file_path);
+    url = l ? IMG + l.file_path : "";
+  } catch {
+    return null;
+  }
+  try {
+    kino.storage.set(key, url, { ttlMs: 14 * DAY });
+  } catch {
+  }
+  return url;
+}
+async function loadHome() {
+  await ensureGenres().catch(() => {
+  });
+  const prev = readHome();
+  const known = new Map(prev ? [...prev.rows.flatMap((r) => r.items || []), ...prev.fresh].map((c) => [c.ref, c]) : []);
+  let partial = false;
+  const cardsFor = async (refs2, tv) => {
+    const miss = refs2.filter((r) => !known.has(r));
+    const got = new Map((miss.length ? await idsToItems(miss, tv).catch(() => []) : []).map((c) => [c.ref, c]));
+    const out = refs2.map((r) => known.get(r) || got.get(r)).filter(Boolean);
+    if (refs2.some((r) => !(known.has(r) || got.has(r)) && !titleCached(r.slice(2), tv))) partial = true;
+    return out;
+  };
+  const soft = (p) => p.catch(() => {
+    partial = true;
+    return [];
+  });
+  const list = (id) => filtered(LISTS[id].path, {}, 1, !!LISTS[id].tv, 1).then((r) => r.items);
+  const refs = seenRefs();
+  const seenCards = /* @__PURE__ */ new Map();
+  for (const tv of [false, true]) for (const c of await cardsFor(refs.filter((r) => r[0] === (tv ? "s" : "m")), tv)) seenCards.set(c.ref, c);
+  const [tm, ts] = await Promise.all([list("trending"), list("trendingTv")]);
+  const home1 = mix(tm, ts).slice(0, TREND_N);
+  const logo = {};
+  for (const c of home1.slice(0, HERO_N)) {
+    const u = await logoFor(c);
+    if (u === null) partial = true;
+    else if (u) logo[c.id] = u;
+  }
+  const recM = await cardsFor(catRecentIds("movies").slice(0, RECENT_N), false);
+  const recS = await cardsFor(catRecentIds("series").slice(0, RECENT_N), true);
+  const [pm, ps] = await Promise.all([soft(list("popular")), soft(list("popularTv"))]);
+  const animeKeys = Object.keys(ANIME_LISTS);
+  const an = await Promise.all(animeKeys.map((k) => soft(filtered(ANIME_LISTS[k].path, ANIME_LISTS[k].params(), 1, ANIME_LISTS[k].tv, 1).then((r) => r.items))));
+  const anime = Object.fromEntries(animeKeys.map((k, i) => [k, an[i]]));
+  const genres = [];
+  for (const k of ["m", "s"]) for (const g of genreRailsFor(k === "s").slice(0, GENRE_ROWS)) genres.push({ k, name: g.name, items: await cardsFor(g.ids.slice(0, GENRE_N), k === "s") });
+  const T3 = (id, title, titleEn, ref, items) => ({ id, title, titleEn, ...ref ? { ref } : {}, items });
+  const hdAnime = animeIds().length ? "browse:hdgenre:" + encodeURIComponent("Anime") : "browse:anime";
+  const rows = [
+    T3("seen", "Seguir viendo", "Continue watching", null, refs.map((r) => seenCards.get(r)).filter(Boolean)),
+    T3("home.1", "Tendencias", "Trending", "browse:trending", home1),
+    T3("recent", "Reci\xE9n agregadas a HDFull", "Recently added to HDFull", "browse:recent", recM),
+    T3("recentTv", "Series reci\xE9n agregadas", "Recently added series", "browse:recentTv", recS),
+    T3("pop.m", "Populares", "Popular", "browse:popular", pm),
+    T3("pop.s", "Series populares", "Popular series", "browse:popularTv", ps),
+    T3("cat.1.airing", "Anime en emisi\xF3n", "Airing anime", "browse:animeAiring", anime.animeAiring),
+    T3("cat.1.top", "Anime", "Anime", hdAnime, anime.anime),
+    T3("cat.1.movies", "Pel\xEDculas de anime", "Anime movies", "browse:animeMovies", anime.animeMovies),
+    T3("home.2", "Pel\xEDculas en tendencia", "Trending movies", "browse:trending", tm),
+    T3("home.3", "Series en tendencia", "Trending series", "browse:trendingTv", ts),
+    ...genres.map((g) => T3(`sec.${g.k}.genre.${g.name}`, g.name, g.name, "browse:hdgenre:" + encodeURIComponent(g.name), g.items))
+  ].filter((r) => r.items.length);
+  if (!rows.length) throw kino.error("unavailable", "the home has no rows");
+  const fresh = mix(recM, recS).slice(0, FRESH_N);
+  const all = [...rows.flatMap((r) => r.items), ...fresh];
+  const byRef = new Map(all.map((c) => [c.ref, c]));
+  const genre = {};
+  let map = {};
+  try {
+    map = JSON.parse(kino.storage.get("catGenres") || "{}");
+  } catch {
+  }
+  for (const name of Object.keys(map)) for (const id of String(map[name]).split(",")) {
+    const c = byRef.get(id);
+    if (c && !genre[c.id]) genre[c.id] = name;
+  }
+  const isAnime = /* @__PURE__ */ new Set([...animeIds(), ...Object.values(anime).flat().map((c) => c.ref)]);
+  for (const c of all) if (isAnime.has(c.ref)) genre[c.id] = "anime";
+  const lang2 = {};
+  const refList = [...byRef.keys()];
+  for (let i = 0; i < refList.length; i += 200) {
+    const langs = await langsForIds(refList.slice(i, i + 200)).catch(() => ({}));
+    for (const [ref, set] of Object.entries(langs)) if (set.size) lang2[byRef.get(ref).id] = [...set].join("");
+  }
+  const data = { at: Date.now(), seen: seenKey(), cat: catKey(), ...partial ? { partial: true } : {}, rows, fresh, genre, lang: lang2, logo };
+  keep(data);
+  return data;
+}
+function keep(data) {
+  memo2 = data;
+  try {
+    let text = JSON.stringify(data);
+    if (text.length > limits.maxChars) text = JSON.stringify(trimmed(data, data.rows.filter((r) => !/^sec[.]/.test(r.id))));
+    if (text.length > limits.maxChars) text = JSON.stringify(trimmed(data, data.rows.filter((r) => !/^sec[.]/.test(r.id)).slice(0, 6)));
+    if (text.length <= limits.maxChars) kino.storage.set(KEY4, text);
+  } catch {
+  }
+}
+function trimmed(data, rows) {
+  const ids = new Set([...rows.flatMap((r) => r.items), ...data.fresh].map((c) => c.id));
+  const cut = (m) => Object.fromEntries(Object.entries(m || {}).filter(([id]) => ids.has(id)));
+  return { ...data, rows, partial: true, genre: cut(data.genre), lang: cut(data.lang), logo: cut(data.logo) };
+}
+function resetHome() {
+  memo2 = null;
 }
 
 // src/std/catalog.js
@@ -1213,16 +1967,16 @@ var sDel = (k) => {
 var UPSERT_BATCH = 500;
 var IMPORT_TICK_MS = 2500;
 var IMPORT_BUDGET_MS = 3e3;
-var memo2 = null;
+var memo3 = null;
 var parsedMemo = null;
 var conversions = 0;
-var __importStats = () => ({ conversions, held: !!(memo2 || parsedMemo) });
+var __importStats = () => ({ conversions, held: !!(memo3 || parsedMemo) });
 function converted(catalog) {
-  if (!memo2 || memo2.version !== catalog.version || memo2.movies !== catalog.movies || memo2.series !== catalog.series) {
+  if (!memo3 || memo3.version !== catalog.version || memo3.movies !== catalog.movies || memo3.series !== catalog.series) {
     conversions++;
-    memo2 = { version: catalog.version, movies: catalog.movies, series: catalog.series, ...catalogItems2(catalog.movies, catalog.series) };
+    memo3 = { version: catalog.version, movies: catalog.movies, series: catalog.series, ...catalogItems2(catalog.movies, catalog.series) };
   }
-  return memo2;
+  return memo3;
 }
 async function importing() {
   if (sGet(CK.importTotal)) return true;
@@ -1261,7 +2015,7 @@ async function importCatalog(catalog, opts = {}) {
     sSet(CK.at, String(Date.now()));
     sDel(CK.cursor);
     sDel(CK.impVer);
-    memo2 = parsedMemo = null;
+    memo3 = parsedMemo = null;
     return { done: true, cursor: items.length, total: items.length };
   }
   return { done: false, cursor, total: items.length };
@@ -1512,8 +2266,8 @@ function notePlayed(slot) {
     saveSuspects(all);
   }
 }
-var IMG = "https://image.tmdb.org/t/p/";
-var img = (size, p) => p ? IMG + size + p : void 0;
+var IMG2 = "https://image.tmdb.org/t/p/";
+var img = (size, p) => p ? IMG2 + size + p : void 0;
 var lang = () => isEs2() ? "es-MX" : "en-US";
 var year = (d) => typeof d === "string" && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : void 0;
 async function tmdb(path, params = {}) {
@@ -1525,7 +2279,7 @@ async function tmdb(path, params = {}) {
     throw kino.error("unavailable", "tmdb " + path + " " + (e && e.code), { userMessage: t("tmdbDown") });
   }
 }
-var DAY = 24 * 3600 * 1e3;
+var DAY2 = 24 * 3600 * 1e3;
 function cacheGet(key) {
   try {
     const v = kino.storage.get(key);
@@ -1566,6 +2320,11 @@ function card(m, ref) {
     ids: { tmdb: m.id }
   };
 }
+var markGone = (key) => cacheSet("gone:" + key, 1, 14 * DAY2);
+function titleCached(id, tv) {
+  const key = `${tv ? "tv" : "mv"}:${lang()}:${id}`;
+  return !!(cacheGet(key) || cacheGet("gone:" + key));
+}
 async function movieFor(id) {
   const key = `mv:${lang()}:${id}`;
   const hit = cacheGet(key);
@@ -1574,12 +2333,16 @@ async function movieFor(id) {
   try {
     if (id[0] !== "i") m = await tmdb("/movie/" + id);
     else m = ((await tmdb("/find/tt" + id.slice(1), { external_source: "imdb_id" })).movie_results || [])[0] || null;
-  } catch {
+  } catch (e) {
+    if (e && e.code === "not_found") markGone(key);
     return null;
   }
-  if (!m) return null;
+  if (!m) {
+    markGone(key);
+    return null;
+  }
   const s = slim(m, false);
-  cacheSet(key, s, 14 * DAY);
+  cacheSet(key, s, 14 * DAY2);
   return s;
 }
 async function showFor(id) {
@@ -1589,11 +2352,12 @@ async function showFor(id) {
   let m = null;
   try {
     m = await tmdb("/tv/" + id);
-  } catch {
+  } catch (e) {
+    if (e && e.code === "not_found") markGone(key);
     return null;
   }
   const s = slim(m, true);
-  cacheSet(key, s, 14 * DAY);
+  cacheSet(key, s, 14 * DAY2);
   return s;
 }
 async function listPage(path, params, page, tv) {
@@ -1607,7 +2371,7 @@ async function listPage(path, params, page, tv) {
     total: Math.min(data.total_pages || 1, 500),
     hits: results.filter((m) => present.has((tv ? "s:" : "m:") + m.id)).map((m) => slim(m, tv))
   };
-  cacheSet(key, out, DAY / 4);
+  cacheSet(key, out, DAY2 / 4);
   return out;
 }
 var LISTS = {
@@ -1744,7 +2508,7 @@ async function home() {
     if (r.status !== "fulfilled" || !r.value.items.length) return;
     const id = defs[i][0];
     if (ANIME_LISTS[id]) {
-      const ref = id === "anime" && hdAnimeIds().length ? "browse:hdgenre:" + encodeURIComponent(HD_ANIME) : "browse:" + id;
+      const ref = id === "anime" && animeIds().length ? "browse:hdgenre:" + encodeURIComponent(HD_ANIME) : "browse:" + id;
       rows.push({ id, title: t(id), ref, items: r.value.items, genre: "anime" });
       return;
     }
@@ -1763,7 +2527,7 @@ async function home() {
   });
   return animeOnlyInAnimeRows(rows);
 }
-function hdAnimeIds() {
+function animeIds() {
   try {
     return String(JSON.parse(sGet(CK.genres) || "{}")[HD_ANIME] || "").split(",").filter(Boolean);
   } catch {
@@ -1848,7 +2612,7 @@ var MOVIE_ART = {
   37: "/x4biAVdPVCghBlsVIzB6NmbghIz.jpg"
   // Western: The Good, the Bad and the Ugly
 };
-var tileArt = (table, genreId) => table[genreId] ? IMG + TILE_ART_SIZE + table[genreId] : void 0;
+var tileArt = (table, genreId) => table[genreId] ? IMG2 + TILE_ART_SIZE + table[genreId] : void 0;
 var withArt = (tile, art) => art ? { ...tile, art } : tile;
 async function categories() {
   const data = await tmdb("/genre/movie/list");
@@ -2052,6 +2816,11 @@ function ranked(codes) {
   return [...codes].sort((a, b) => score(a) - score(b));
 }
 async function resolve(ref) {
+  const stream = await resolveRef(ref);
+  noteSeen(ref);
+  return stream;
+}
+async function resolveRef(ref) {
   if (!isSupporter()) throw kino.error("permission_denied", "HDFull opens from its screen first", { userMessage: isEs2() ? BLOCKED.es : BLOCKED.en });
   const s = String(ref || "");
   const lazy = /^c:([ELSO][vsmog][A-Za-z0-9]{6,40})$/.exec(s);
@@ -2137,80 +2906,72 @@ function gateView2(state, device) {
   };
   return tick ? { ...tree, every: [{ ms: tick === "importTick" ? IMPORT_TICK_MS : 1e3, event: tick }] } : tree;
 }
-var VIEW_RECENT = 9;
-var VIEW_GENRES = 6;
-var VIEW_GENRE_ITEMS = 10;
-async function loadRows(tab) {
-  const tv = tab === "series";
-  await ensureGenres();
-  const rec = await recent(null, VIEW_RECENT, tv);
-  const rails = [];
-  if (rec.items.length) {
-    rails.push({
-      title: tv ? "Series reci\xE9n agregadas" : "Reci\xE9n agregadas a HDFull",
-      titleEn: tv ? "Recently added series" : "Recently added",
-      ref: tv ? "browse:recentTv" : "browse:recent",
-      items: rec.items.slice(0, 30)
-    });
-  }
-  for (const g of genreRailsFor(tv).slice(0, VIEW_GENRES)) {
-    const items = await idsToItems(g.ids.slice(0, VIEW_GENRE_ITEMS), tv);
-    if (items.length) rails.push({ title: g.name, titleEn: g.name, ref: "browse:hdgenre:" + encodeURIComponent(g.name), items });
-  }
-  return rails.map((r) => ({ id: r.ref, ...r }));
-}
 var std = null;
-var standard = () => std ?? (std = makeStandardScreen({
-  kino,
-  name: "HDFull",
-  logo: LOGO,
-  logoAspect: LOGO_ASPECT,
-  needsResolver: true,
-  hasSettings: true,
-  tabs: [
-    { id: "movies", label: "Pel\xEDculas", labelEn: "Movies" },
-    { id: "series", label: "Series", labelEn: "Series" }
-  ],
-  // While the catalog imports, famili's Home (kept copy) stands in for the rows the empty catalog cannot give yet.
-  loadTab: async (tab) => {
-    const which = tab === "series" ? "series" : "movies";
-    const rows = hasPreHome() && await importing() ? preRows(which) : null;
-    return { rows: rows || await loadRows(which) };
-  },
-  topNodes: (c) => {
-    const st = c && c.state || {};
-    if (!st.pre) return [];
-    const phase = st.downloading ? "downloading" : st.importing ? "importing" : st.empty ? "failed" : "importing";
-    return importingCard({ phase, done: Number(st.cursor) || 0, total: Number(st.total) || 0 });
-  },
-  searchBlocked: (c) => !!(c && c.state && c.state.pre)
-}));
+var standard = () => std ?? (std = makeStandardScreen({ kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true }));
+var pctOf2 = (st) => {
+  const t2 = Number(st.total) || 0;
+  return t2 ? Math.min(99, Math.floor((Number(st.cursor) || 0) / t2 * 100)) : 0;
+};
+function bannerState(st) {
+  const busy = !!(st.importing || st.downloading);
+  return {
+    ...st,
+    importing: !!st.importing,
+    importPct: pctOf2(st),
+    importTitles: Number(st.cursor) || 0,
+    importTotal: Number(st.total) || 0,
+    updating: !!st.downloading,
+    importFailed: !!st.empty && !busy,
+    searchWait: busy
+  };
+}
 async function screen(arg) {
   const c = arg && typeof arg === "object" ? arg : {};
   const device = c.device || "phone";
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
   if (!settings && !isSupporter()) return paywallView(c);
-  if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
-    if (state.pre) {
-      const tree = await standard().screen(c);
-      const tabPending = (Array.isArray(state.pending) ? state.pending : []).some((t2) => !String(t2).startsWith("meta:"));
-      const tick = tabPending || !state.downloading && !state.importing ? [] : [{ ms: state.downloading ? 1e3 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" }];
-      return { ...tree, every: [].concat(tree.every || [], tick) };
-    }
-    if (state.downloading) return gateView2({ ...state, phase: "downloading" }, device);
-    if (state.importing) return gateView2({ ...state, phase: "importing" }, device);
-    if (!state.ready) return standard().screen(c);
-    if (state.empty) return gateView2({ ...state, phase: "idle" }, device);
+  if (settings || !(c.installed && c.installed[RESOLVER_REPO])) return standard().screen(c);
+  const data = readHome();
+  const loading = state.downloading || state.importing;
+  if (!data && (loading || state.empty)) return gateView2({ ...state, phase: state.downloading ? "downloading" : state.importing ? "importing" : "idle" }, device);
+  const section2 = isSection(state.section) ? state.section : "home";
+  const stale = data && !state.homeLoad && !state.homeFailed && !loading && homeStale();
+  const ctx = { ...c, state: bannerState(stale ? { ...state, homeLoad: true } : state) };
+  const tree = section2 === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section2);
+  const every = [].concat(tree.every || []);
+  if (loading && !every.some((e) => isHomeTick(e.event))) {
+    every.push({ ms: state.downloading ? 1e3 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" });
+    return { ...tree, every };
   }
-  return standard().screen(c);
+  return tree;
 }
-async function ready(ev, extra = {}) {
-  const o = await standard().screenEvent({ ...ev, name: "open" });
-  return { state: { ...extra, ready: true, empty: false, ...o && o.state || {} } };
+function ready(extra = {}) {
+  return { state: { ready: true, ...extra, ...!extra.importing && !extra.downloading && homeStale() ? { homeLoad: true } : {} } };
 }
+function importEnd(extra = {}) {
+  resetHome();
+  return { state: { ready: true, importing: false, downloading: false, empty: false, homeLoad: true, homeFailed: false, ...extra } };
+}
+function cutover() {
+  if (sGet("cut090")) return;
+  try {
+    for (const k of kino.storage.keys()) if (k.startsWith("browse1:")) kino.storage.remove(k);
+  } catch {
+  }
+  dropInvalidPreHome();
+  sSet("cut090", "1");
+}
+function navigate(ev, section2) {
+  const state = ev && ev.state || {};
+  const from = state.section === "menu" ? fromOf(state) : fromOf({ from: state.section });
+  const busy = state.downloading || state.importing;
+  return { state: { section: section2, homeLoad: !busy && homeStale(), homeFailed: false, ...section2 === "menu" ? { from } : {} } };
+}
+var said = (es, en) => ({ text: es, textEn: en, role: "info" });
 async function screenEvent(ev) {
-  const name = ev && (ev.name != null ? ev.name : ev.event);
+  const raw = ev && (ev.name != null ? ev.name : ev.event);
+  const name = isHomeTick(raw) ? HOME_TICK : raw;
   try {
     switch (name) {
       case "pwKofi":
@@ -2224,21 +2985,44 @@ async function screenEvent(ev) {
           if (!sGet(CK.assetRaw) && await kino.catalog.count() === 0) await fetchPreHome();
           return { state: { ready: true }, focus: "pwEnter" };
         }
-        if (sGet(CK.assetRaw)) {
-          const resume = { importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 };
-          return hasPreHome() ? ready(ev, { ...resume, pre: true }) : { state: { ready: true, ...resume } };
-        }
+        cutover();
+        if (sGet(CK.assetRaw))
+          return ready({ importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 });
         if (await kino.catalog.count() === 0) {
-          return await fetchPreHome() ? ready(ev, { downloading: true, pre: true }) : { state: { ready: true, downloading: true } };
+          await fetchPreHome();
+          return { state: { ready: true, downloading: true, empty: false } };
         }
-        if (hasPreHome()) {
-          dropPreHome();
-          standard().invalidate();
-        }
+        if (hasPreHome()) dropPreHome();
         await applyPending();
         await ensureFresh();
-        if (sGet(CK.assetRaw)) return { state: { ready: true, importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 } };
-        return ready(ev);
+        if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
+        return ready();
+      }
+      case HOME_TICK:
+        try {
+          await loadHome();
+          await dropPreOnceOwn();
+          return { state: { homeLoad: false, homeFailed: false } };
+        } catch (e) {
+          try {
+            kino.log("home failed: " + (e && (e.code || e.message) || e));
+          } catch {
+          }
+          await dropPreOnceOwn();
+          return { state: { homeLoad: false, homeFailed: true } };
+        }
+      case HOME_RETRY:
+        return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
+      case "refreshCatalog": {
+        const st = ev && ev.state || {};
+        if (st.importing || st.downloading || sGet(CK.assetRaw)) return { toast: said("El cat\xE1logo todav\xEDa se est\xE1 descargando.", "The catalog is still downloading.") };
+        if (await kino.catalog.count() === 0) return { state: { downloading: true, empty: false } };
+        sDel(CK.at);
+        await applyPending();
+        await ensureFresh();
+        const toast = said("Buscando novedades del cat\xE1logo\u2026", "Looking for catalog news\u2026");
+        if (sGet(CK.assetRaw)) return { state: { importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 }, toast };
+        return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(st) }, toast };
       }
       case "download":
         return { state: { downloading: true, empty: false } };
@@ -2246,9 +3030,7 @@ async function screenEvent(ev) {
         const stashed = sGet(CK.assetRaw);
         if (stashed || await kino.catalog.count() > 0) {
           if (stashed) return { state: { downloading: false, empty: false, importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 } };
-          dropPreHome();
-          standard().invalidate();
-          return ready(ev, { importing: false, downloading: false, pre: false });
+          return importEnd();
         }
         const c = await fetchCatalog();
         if (!c) return { state: { downloading: false, ready: true, empty: true }, toast: { text: "No se pudo descargar; reintenta", textEn: "Download failed; try again", role: "error" } };
@@ -2256,33 +3038,28 @@ async function screenEvent(ev) {
         return { state: { downloading: false, empty: false, importing: true, cursor: 0, total } };
       }
       case "importTick": {
-        const raw = sGet(CK.assetRaw);
-        if (!raw) {
-          dropPreHome();
-          standard().invalidate();
-          return ready(ev, { importing: false, downloading: false, pre: false });
-        }
-        const stash = parseStash(raw);
+        const raw2 = sGet(CK.assetRaw);
+        if (!raw2) return importEnd();
+        const stash = parseStash(raw2);
         if (!stash) return { state: { importing: false, ready: true, downloading: true } };
         const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
         if (r.done) {
           sDel(CK.assetRaw);
           sDel(CK.importTotal);
-          dropPreHome();
-          standard().invalidate();
-          return ready(ev, { importing: false, pre: false, cursor: r.total, total: r.total });
+          return importEnd({ cursor: r.total, total: r.total });
         }
         return { state: { cursor: r.cursor, total: r.total } };
       }
       case "searchWait": {
         const st = ev && ev.state || {};
-        const total = Number(st.total) || 0;
-        const n = total ? Math.min(99, Math.floor((Number(st.cursor) || 0) / total * 100)) : 0;
+        const n = pctOf2(st);
         return { toast: { text: T2.es.searchWait(n), textEn: T2.en.searchWait(n), role: "info" } };
       }
       case "close_screen":
         return { close: true };
       default:
+        if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value });
+        if (navSection(name)) return navigate(ev, navSection(name));
         return await standard().screenEvent(ev) || {};
     }
   } catch (e) {
@@ -2290,12 +3067,12 @@ async function screenEvent(ev) {
       kino.log("screenEvent " + name + " failed: " + (e && (e.code || e.message) || e));
     } catch {
     }
-    if (name === "open") {
-      const tab = ev && ev.state && (ev.state.tab === "series" || ev.state.tab === "movies") ? ev.state.tab : "movies";
-      return { state: { ready: true, importing: false, tab, pending: [], failed: { [tab]: true } } };
-    }
+    if (name === "open") return { state: { ready: true, importing: false, homeLoad: false, homeFailed: true } };
     return { state: { ready: true, importing: false } };
   }
+}
+async function dropPreOnceOwn() {
+  if (hasPreHome() && !await importing()) dropPreHome();
 }
 function parseStash(raw) {
   if (parsedMemo && parsedMemo.raw === raw) return parsedMemo.stash;
@@ -2363,8 +3140,12 @@ async function settingsStatus(key) {
 var proto_catalog_search = catalogDoor(search);
 var proto_catalog_episodes = catalogEpisodesDoor(episodes);
 export {
+  ANIME_LISTS,
+  HOME_LISTS,
+  LISTS,
   __importStats,
   animeAiringParams,
+  animeIds,
   animeOnlyInAnimeRows,
   applyDelta,
   applyPending,
@@ -2376,17 +3157,23 @@ export {
   categories,
   details,
   ensureFresh,
+  ensureGenres,
   episodes,
   episodesOf,
   fetchCatalog,
   fetchDelta,
   fetchVersion,
+  filtered,
+  genreRailsFor,
   home,
+  idsToItems,
   importCatalog,
   job,
+  langsForIds,
   needsReimport,
   proto_catalog_episodes,
   proto_catalog_search,
+  recent,
   resolve,
   screen,
   screenEvent,
@@ -2394,5 +3181,6 @@ export {
   section,
   settingsStatus,
   setupRun,
-  setupStatus
+  setupStatus,
+  titleCached
 };

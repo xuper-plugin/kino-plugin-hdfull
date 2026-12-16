@@ -33,29 +33,6 @@ export const preRows = (tab) => { const d = read(); const t = d && d.tabs[tab]; 
 /** famili's HomeData (marked `pre`), or null: what readHome gives while there is no data of its own. */
 export const preHome = () => { const d = read(); return d ? d.tabs.home : null; };
 export const hasPreHome = () => !!read();
+/** Removes a kept copy that is not a valid v2 one (a 0.8.x copy). */
+export function dropInvalidPreHome() { if (!read()) try { kino.storage.remove(KEY); } catch { /* none */ } }
 export function dropPreHome() { memo = null; try { kino.storage.remove(KEY); } catch { /* none */ } }
-
-/** 2397 -> "2.397" (es) / "2,397" (en). */
-const thousands = (n, sep) => String(Math.max(0, Math.trunc(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-
-/** The card on top while the catalog comes in: phase "downloading" (moving bar), "importing" (percent, bar, count) or "failed" (retry banner). */
-export function importingCard({ phase, done = 0, total = 0 }) {
-  if (phase === "failed") return [{ type: "MaterialBanner", key: "importingFailed", role: "error",
-    text: "No se pudo descargar el catálogo.", textEn: "We could not download the catalog.",
-    action: { label: "Reintentar", labelEn: "Retry", onTap: "download" } }];
-  const importing = phase === "importing";
-  const t = Math.max(0, Number(total) || 0), d = Math.min(t, Math.max(0, Number(done) || 0));
-  const pct = t ? Math.min(99, Math.floor((d / t) * 100)) : 0;
-  const head = importing ? [`Descargando catálogo… ${pct} %`, `Downloading catalog… ${pct} %`] : ["Descargando catálogo…", "Downloading catalog…"];
-  return [{ type: "Card", key: "importing", variant: "filled", children: [{ type: "Column", key: "importingIn", padding: 16, gap: 8, children: [
-    { type: "Row", key: "importingHead", gap: 8, crossAxisAlignment: "center", children: [
-      { type: "Icon", key: "importingIcon", name: "download", color: "primary" },
-      { type: "Text", key: "importingText", style: "label", bold: true, flex: 1, text: head[0], textEn: head[1] },
-    ] },
-    { type: "LinearProgressIndicator", key: "importingBar", ...(importing ? { value: pct / 100 } : {}) },
-    ...(importing && t ? [{ type: "Text", key: "importingCount", style: "label",
-      text: `${thousands(d, ".")} de ${thousands(t, ".")} títulos`, textEn: `${thousands(d, ",")} of ${thousands(t, ",")} titles` }] : []),
-    { type: "Text", key: "importingHint", style: "caption", color: "muted",
-      text: "Puedes ir viendo el contenido mientras termina de descargarse.", textEn: "You can start watching while it finishes downloading." },
-  ] }] }];
-}

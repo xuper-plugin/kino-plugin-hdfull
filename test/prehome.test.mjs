@@ -69,36 +69,22 @@ test("dropPreHome removes it", async () => {
   assert.equal(pre.preRows("movies"), null);
 });
 
-const find = (t, type) => (function walk(x, o = []) { if (Array.isArray(x)) x.forEach((y) => walk(y, o)); else if (x && typeof x === "object") { if (x.type === type) o.push(x); Object.values(x).forEach((y) => walk(y, o)); } return o; })(t);
-
-test("the importing card: texts, bar value and count", () => {
-  const c = pre.importingCard({ phase: "importing", done: 1230, total: 2900 });
-  assert.equal(c.length, 1);
-  assert.equal(c[0].type, "Card"); assert.equal(c[0].key, "importing");
-  const t = find(c, "Text");
-  const head = t.find((n) => n.key === "importingText");
-  assert.equal(head.text, "Descargando catálogo… 42 %"); assert.equal(head.textEn, "Downloading catalog… 42 %");
-  assert.equal(find(c, "LinearProgressIndicator")[0].value, 0.42);
-  const cnt = t.find((n) => n.key === "importingCount");
-  assert.equal(cnt.text, "1.230 de 2.900 títulos"); assert.equal(cnt.textEn, "1,230 of 2,900 titles");
-  const hint = t.find((n) => n.key === "importingHint");
-  assert.equal(hint.text, "Puedes ir viendo el contenido mientras termina de descargarse.");
-  assert.equal(hint.textEn, "You can start watching while it finishes downloading.");
-  assert.equal(find(pre.importingCard({ phase: "importing", done: 5, total: 5 }), "Text")[0].text, "Descargando catálogo… 99 %");
+test("dropInvalidPreHome removes a v1 copy and keeps a v2 one", async () => {
+  kino.storage.set("preHome", JSON.stringify({ v: 1, at: 1, tabs: { movies: { rows: [{ id: "x", items: [] }] } } }));
+  pre.dropPreHome(); kino.storage.set("preHome", JSON.stringify({ v: 1, at: 1, tabs: { movies: { rows: [{ id: "x", items: [] }] } } }));
+  pre.dropInvalidPreHome();
+  assert.equal(kino.storage.get("preHome"), null);
+  serve(good);
+  await pre.fetchPreHome();
+  pre.dropInvalidPreHome();
+  assert.equal(pre.hasPreHome(), true);
 });
 
-test("downloading: moving bar, no percent, no count", () => {
-  const c = pre.importingCard({ phase: "downloading", done: 0, total: 0 });
-  const head = find(c, "Text").find((n) => n.key === "importingText");
-  assert.equal(head.text, "Descargando catálogo…"); assert.equal(head.textEn, "Downloading catalog…");
-  assert.ok(!("value" in find(c, "LinearProgressIndicator")[0]));
-  assert.ok(!find(c, "Text").some((n) => n.key === "importingCount"));
-});
-
-test("failed: an error banner with Reintentar", () => {
-  const c = pre.importingCard({ phase: "failed", done: 0, total: 0 });
+test("the UI's import banner: failed is an error banner with Reintentar -> download", async () => {
+  const { importingRows } = await import("../src/ui/home.js");
+  const c = importingRows({ importFailed: true });
   assert.equal(c.length, 1);
   assert.equal(c[0].type, "MaterialBanner"); assert.equal(c[0].role, "error");
-  assert.equal(c[0].text, "No se pudo descargar el catálogo."); assert.equal(c[0].textEn, "We could not download the catalog.");
-  assert.equal(c[0].action.label, "Reintentar"); assert.equal(c[0].action.labelEn, "Retry"); assert.equal(c[0].action.onTap, "download");
+  assert.equal(c[0].action.label, "Reintentar"); assert.equal(c[0].action.onTap, "download");
+  assert.deepEqual(importingRows({}), []);
 });

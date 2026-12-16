@@ -45,6 +45,8 @@ const thousands = (n, sep) => String(Math.max(0, Math.trunc(Number(n) || 0))).re
  * applied (`state.updating`, which has no percentage). `[]` when neither: it goes once the catalog is in.
  */
 export const importingRows = (state) => {
+  if (state && state.importFailed) return [{ type: "MaterialBanner", key: "importingFailed", role: "error", text: "No se pudo descargar el catálogo.", textEn: "We could not download the catalog.",
+    action: { label: "Reintentar", labelEn: "Retry", onTap: "download" } }];
   const importing = !!(state && state.importing), updating = !importing && !!(state && state.updating);
   if (!importing && !updating) return [];
   const pct = pctOf(state.importPct);

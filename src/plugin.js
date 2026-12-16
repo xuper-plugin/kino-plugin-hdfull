@@ -4,7 +4,13 @@ import { makeStandardScreen } from "./std/index.js";
 import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { isSupporter, enter, paywallView, BLOCKED, KOFI, CAFECITO } from "./paywall.js";
-import { fetchPreHome, preRows, hasPreHome, dropPreHome, importingCard } from "./prehome.js";
+import { fetchPreHome, hasPreHome, dropPreHome, dropInvalidPreHome } from "./prehome.js";
+import { sectionTree } from "./ui/section.js";
+import { menuView, fromOf } from "./ui/menu.js";
+import { isSection, navSection } from "./ui/shell.js";
+import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
+import { readHome, homeStale, loadHome, resetHome } from "./data/home.js";
+import { noteSeen } from "./data/seen.js";
 // HDFull (personal, local): movies and series that HDFull hosts on captcha-free servers (vidmoly, streamtape, mixdrop, vidoza, gamovideo).
 // Copies on captcha servers (powvideo, streamplay, waaw) are never listed: a title or episode with only those is left out.
 //
@@ -1049,7 +1055,14 @@ function ranked(codes) {
   return [...codes].sort((a, b) => score(a) - score(b));
 }
 
+/** A resolved title is noted for "Seguir viendo" (an episode notes its series). */
 export async function resolve(ref) {
+  const stream = await resolveRef(ref);
+  noteSeen(ref);
+  return stream;
+}
+
+async function resolveRef(ref) {
   if (!isSupporter()) throw kino.error("permission_denied", "HDFull opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const s = String(ref || "");
   const lazy = /^c:([ELSO][vsmog][A-Za-z0-9]{6,40})$/.exec(s);
@@ -1117,56 +1130,22 @@ function gateView(state, device) {
   return tick ? { ...tree, every: [{ ms: tick === "importTick" ? IMPORT_TICK_MS : 1000, event: tick }] } : tree;
 }
 
-/** A tab's rows for the standard screen (catalog + TMDB): the recently added titles first (the hero's slides come from
- *  their backdrops), then a row per HDFull genre. Runs from screenEvent's timer (network allowed), never in screen(). */
-// Posters come from TMDB (cached by Kino for 7 days), limited to ~20 fresh calls / 10 s. The first open
-// of a tab fetches this many; genre rails fill in as the cache warms on later opens.
-const VIEW_RECENT = 9;
-const VIEW_GENRES = 6;
-const VIEW_GENRE_ITEMS = 10;
+// ---- screen: the welcome, std's resolver gate and Settings, and MegaVideo's UI (src/ui) for everything else ----
 
-async function loadRows(tab) {
-  const tv = tab === "series";
-  await ensureGenres();
-  const rec = await recent(null, VIEW_RECENT, tv);
-  const rails = [];
-  if (rec.items.length) {
-    rails.push({ title: tv ? "Series recién agregadas" : "Recién agregadas a HDFull",
-      titleEn: tv ? "Recently added series" : "Recently added", ref: tv ? "browse:recentTv" : "browse:recent", items: rec.items.slice(0, 30) });
-  }
-  // A row per HDFull genre (from genres.json), biggest first. Kino opens a tapped title; "see all" browses the genre.
-  for (const g of genreRailsFor(tv).slice(0, VIEW_GENRES)) {
-    const items = await idsToItems(g.ids.slice(0, VIEW_GENRE_ITEMS), tv);
-    if (items.length) rails.push({ title: g.name, titleEn: g.name, ref: "browse:hdgenre:" + encodeURIComponent(g.name), items });
-  }
-  return rails.map((r) => ({ id: r.ref, ...r }));
-}
-
-// PURE VIEW: render ONLY from `state`. Kino forbids network/data access here; everything is loaded by
+// PURE VIEW: render ONLY from `state` and the kept home data. Kino forbids network/data access here; everything is loaded by
 // screenEvent (the reserved `open` event and the others) and handed back in `state`.
-// HDFull delegates every hoster to kino-resolver (resolve() refuses while it is missing): std draws the install gate until
-// it is installed. Movies and series are tabs; the rows come from the local catalog (+ TMDB pictures).
+// HDFull delegates every hoster to kino-resolver (resolve() refuses while it is missing): std draws the install gate until it is
+// installed, and Settings. It has no tabs of its own: every catalog screen is a section of src/ui.
 let std = null;
-const standard = () => (std ??= makeStandardScreen({
-  kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true,
-  tabs: [
-    { id: "movies", label: "Películas", labelEn: "Movies" },
-    { id: "series", label: "Series", labelEn: "Series" },
-  ],
-  // While the catalog imports, famili's Home (kept copy) stands in for the rows the empty catalog cannot give yet.
-  loadTab: async (tab) => {
-    const which = tab === "series" ? "series" : "movies";
-    const rows = hasPreHome() && (await importing()) ? preRows(which) : null;
-    return { rows: rows || (await loadRows(which)) };
-  },
-  topNodes: (c) => {
-    const st = (c && c.state) || {};
-    if (!st.pre) return [];
-    const phase = st.downloading ? "downloading" : st.importing ? "importing" : st.empty ? "failed" : "importing";
-    return importingCard({ phase, done: Number(st.cursor) || 0, total: Number(st.total) || 0 });
-  },
-  searchBlocked: (c) => !!(c && c.state && c.state.pre),
-}));
+const standard = () => (std ??= makeStandardScreen({ kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true }));
+
+const pctOf = (st) => { const t = Number(st.total) || 0; return t ? Math.min(99, Math.floor(((Number(st.cursor) || 0) / t) * 100)) : 0; };
+/** HDFull's import flags as the UI's banner reads them: importing (percent, titles), updating (a download, no percent), the failed download, and search waiting. */
+function bannerState(st) {
+  const busy = !!(st.importing || st.downloading);
+  return { ...st, importing: !!st.importing, importPct: pctOf(st), importTitles: Number(st.cursor) || 0, importTotal: Number(st.total) || 0,
+    updating: !!st.downloading, importFailed: !!st.empty && !busy, searchWait: busy };
+}
 
 export async function screen(arg) {
   const c = arg && typeof arg === "object" ? arg : {};
@@ -1174,33 +1153,59 @@ export async function screen(arg) {
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
   if (!settings && !isSupporter()) return paywallView(c);
-  // The catalog gate, once the resolver is there: the catalog has to be downloaded before anything can be listed.
-  if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
-    if (state.pre) { // famili's Home under the progress card while the catalog comes in; its own timer drives the download/import
-      const tree = await standard().screen(c);
-      // Not while a tab is still to be loaded: std's tick (its pre rows) goes first, then the download/import starts.
-      const tabPending = (Array.isArray(state.pending) ? state.pending : []).some((t) => !String(t).startsWith("meta:"));
-      const tick = tabPending || (!state.downloading && !state.importing) ? []
-        : [{ ms: state.downloading ? 1000 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" }];
-      return { ...tree, every: [].concat(tree.every || [], tick) };
-    }
-    if (state.downloading) return gateView({ ...state, phase: "downloading" }, device);
-    if (state.importing) return gateView({ ...state, phase: "importing" }, device);
-    // The `open` event has not answered yet: the standard bar and its skeletons (or the tab kept from the last opening).
-    if (!state.ready) return standard().screen(c);
-    if (state.empty) return gateView({ ...state, phase: "idle" }, device);
+  if (settings || !(c.installed && c.installed[RESOLVER_REPO])) return standard().screen(c);
+  const data = readHome();
+  const loading = state.downloading || state.importing;
+  // No Home to draw, not even famili's: the catalog gate prepares it (a tick downloads / imports), or offers the download.
+  if (!data && (loading || state.empty)) return gateView({ ...state, phase: state.downloading ? "downloading" : state.importing ? "importing" : "idle" }, device);
+  const section = isSection(state.section) ? state.section : "home";
+  // what the data was read from changed meanwhile (a play wrote the history, the catalog moved): asked for again, once (not while it
+  // imports, or after a failed read: its Retry banner is there)
+  const stale = data && !state.homeLoad && !state.homeFailed && !loading && homeStale();
+  const ctx = { ...c, state: bannerState(stale ? { ...state, homeLoad: true } : state) };
+  const tree = section === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section);
+  const every = [].concat(tree.every || []);
+  // The catalog's own timer (fetchCatalog / importTick), but not while a home load is due: the home timer goes first.
+  if (loading && !every.some((e) => isHomeTick(e.event))) {
+    every.push({ ms: state.downloading ? 1000 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" });
+    return { ...tree, every };
   }
-  return standard().screen(c);
+  return tree;
 }
 
-/** The catalog is ready: std's own `open` (the tab to load) merged with HDFull's flags. */
-async function ready(ev, extra = {}) {
-  const o = await standard().screenEvent({ ...ev, name: "open" });
-  return { state: { ...extra, ready: true, empty: false, ...((o && o.state) || {}) } };
+/** The catalog is in or on its way: the flags of the step, and the home data to be read when it is not in (or is stale). */
+function ready(extra = {}) {
+  return { state: { ready: true, ...extra, ...(!extra.importing && !extra.downloading && homeStale() ? { homeLoad: true } : {}) } };
 }
+
+/** The import ended: the home is read again from the catalog (famili's copy stays on show until it is). */
+function importEnd(extra = {}) {
+  resetHome();
+  return { state: { ready: true, importing: false, downloading: false, empty: false, homeLoad: true, homeFailed: false, ...extra } };
+}
+
+/** 0.9.0 cutover, once: std's kept tab copies (`browse1:*`) and a 0.8.x (v1) famili copy are no longer used. */
+function cutover() {
+  if (sGet("cut090")) return;
+  try { for (const k of kino.storage.keys()) if (k.startsWith("browse1:")) kino.storage.remove(k); } catch { /* no keys: they expire */ }
+  dropInvalidPreHome();
+  sSet("cut090", "1");
+}
+
+/** A "nav.<section>" event: picks a section (every section's data is the home's, read again when stale). */
+function navigate(ev, section) {
+  const state = (ev && ev.state) || {};
+  // the menu remembers where it was opened (Back returns there)
+  const from = state.section === "menu" ? fromOf(state) : fromOf({ from: state.section });
+  const busy = state.downloading || state.importing;
+  return { state: { section, homeLoad: !busy && homeStale(), homeFailed: false, ...(section === "menu" ? { from } : {}) } };
+}
+
+const said = (es, en) => ({ text: es, textEn: en, role: "info" });
 
 export async function screenEvent(ev) {
-  const name = ev && (ev.name != null ? ev.name : ev.event);
+  const raw = ev && (ev.name != null ? ev.name : ev.event);
+  const name = isHomeTick(raw) ? HOME_TICK : raw;
   try {
     switch (name) {
       // The reserved first event: load everything here (network/catalog allowed), hand it back in state.
@@ -1215,25 +1220,43 @@ export async function screenEvent(ev) {
           if (!sGet(CK.assetRaw) && (await kino.catalog.count()) === 0) await fetchPreHome();
           return { state: { ready: true }, focus: "pwEnter" }; // the TV opens on Ingresar, not on the Close
         }
-        if (sGet(CK.assetRaw)) { // an import was in flight: resume it (the gate ticks importTick)
-          const resume = { importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 };
-          return hasPreHome() ? ready(ev, { ...resume, pre: true }) : { state: { ready: true, ...resume } };
-        }
-        // Fresh install: auto-start the download so opening the plugin populates it (no manual tap).
-        // If the fetch fails, fetchCatalog flips to the "Descargar catálogo" button to retry.
+        cutover();
+        if (sGet(CK.assetRaw)) // an import was in flight: resume it (its tick is importTick)
+          return ready({ importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 });
+        // Fresh install: auto-start the download so opening the plugin populates it (no manual tap), behind famili's Home.
+        // If the fetch fails, fetchCatalog flips to the banner's "Reintentar" (or the gate's button) to retry.
         if ((await kino.catalog.count()) === 0) {
-          // famili's Home first, so the person has something to look at while the catalog downloads.
-          return (await fetchPreHome()) ? ready(ev, { downloading: true, pre: true }) : { state: { ready: true, downloading: true } };
+          await fetchPreHome();
+          return { state: { ready: true, downloading: true, empty: false } };
         }
-        if (hasPreHome()) { dropPreHome(); standard().invalidate(); } // the catalog came in some other way (setup): its own rows
+        if (hasPreHome()) dropPreHome(); // the catalog came in some other way (setup): its own rows
         await applyPending();
         await ensureFresh();
-        // A refresh can start a full re-import (the catalog cleared, the import stashed): the import gate, not an empty list.
-        if (sGet(CK.assetRaw)) return { state: { ready: true, importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 } };
-        return ready(ev);
+        // A refresh can start a full re-import (the catalog cleared, the import stashed): the import banner, not an empty list.
+        if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
+        return ready();
+      }
+      case HOME_TICK:
+        try { await loadHome(); await dropPreOnceOwn(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {
+          try { kino.log("home failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
+          await dropPreOnceOwn();
+          return { state: { homeLoad: false, homeFailed: true } };
+        }
+      case HOME_RETRY:
+        return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
+      case "refreshCatalog": { // the Reload buttons: what is new in the catalog, then the home again
+        const st = (ev && ev.state) || {};
+        if (st.importing || st.downloading || sGet(CK.assetRaw)) return { toast: said("El catálogo todavía se está descargando.", "The catalog is still downloading.") };
+        if ((await kino.catalog.count()) === 0) return { state: { downloading: true, empty: false } };
+        sDel(CK.at); // the 6 h clock: this asks now
+        await applyPending();
+        await ensureFresh();
+        const toast = said("Buscando novedades del catálogo…", "Looking for catalog news…");
+        if (sGet(CK.assetRaw)) return { state: { importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 }, toast };
+        return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(st) }, toast };
       }
       case "download":
-        // Flip to the "downloading" phase first so its progress bar renders; the fetch runs on the
+        // Flip to the "downloading" phase first so its banner renders; the fetch runs on the
         // next tick (a single fetch can't report byte progress, so the bar is indeterminate).
         return { state: { downloading: true, empty: false } };
       case "fetchCatalog": {
@@ -1241,8 +1264,7 @@ export async function screenEvent(ev) {
         const stashed = sGet(CK.assetRaw);
         if (stashed || (await kino.catalog.count()) > 0) {
           if (stashed) return { state: { downloading: false, empty: false, importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 } };
-          dropPreHome(); standard().invalidate();
-          return ready(ev, { importing: false, downloading: false, pre: false });
+          return importEnd();
         }
         const c = await fetchCatalog();
         if (!c) return { state: { downloading: false, ready: true, empty: true }, toast: { text: "No se pudo descargar; reintenta", textEn: "Download failed; try again", role: "error" } };
@@ -1251,38 +1273,40 @@ export async function screenEvent(ev) {
       }
       case "importTick": {
         const raw = sGet(CK.assetRaw);
-        if (!raw) { dropPreHome(); standard().invalidate(); return ready(ev, { importing: false, downloading: false, pre: false }); }
+        if (!raw) return importEnd();
         const stash = parseStash(raw);
-        // A corrupt or truncated stash: dropped, and the gate downloads the catalog again.
+        // A corrupt or truncated stash: dropped, and the next step downloads the catalog again.
         if (!stash) return { state: { importing: false, ready: true, downloading: true } };
         const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
         if (r.done) {
           sDel(CK.assetRaw); sDel(CK.importTotal);
-          dropPreHome(); standard().invalidate(); // own rows from now on
-          return ready(ev, { importing: false, pre: false, cursor: r.total, total: r.total });
+          return importEnd({ cursor: r.total, total: r.total });
         }
         return { state: { cursor: r.cursor, total: r.total } };
       }
       case "searchWait": {
         const st = (ev && ev.state) || {};
-        const total = Number(st.total) || 0;
-        const n = total ? Math.min(99, Math.floor(((Number(st.cursor) || 0) / total) * 100)) : 0;
+        const n = pctOf(st);
         return { toast: { text: T.es.searchWait(n), textEn: T.en.searchWait(n), role: "info" } };
       }
       case "close_screen":
         return { close: true };
       default:
+        if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value }); // the TV's tabs
+        if (navSection(name)) return navigate(ev, navSection(name));
         return (await standard().screenEvent(ev)) || {};
     }
   } catch (e) {
     try { kino.log("screenEvent " + name + " failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
-    // A failed `open` shows the tab as failed, so its Retry banner is there (no timer would ever load it otherwise).
-    if (name === "open") {
-      const tab = ev && ev.state && (ev.state.tab === "series" || ev.state.tab === "movies") ? ev.state.tab : "movies";
-      return { state: { ready: true, importing: false, tab, pending: [], failed: { [tab]: true } } };
-    }
+    // A failed `open` shows the home as failed, so its Retry banner is there (no timer would ever load it otherwise).
+    if (name === "open") return { state: { ready: true, importing: false, homeLoad: false, homeFailed: true } };
     return { state: { ready: true, importing: false } };
   }
+}
+
+/** famili's Home goes once the catalog is in (the own data replaces it, or its failure shows the retry banner). */
+async function dropPreOnceOwn() {
+  if (hasPreHome() && !(await importing())) dropPreHome();
 }
 
 // ---- plugin setup (apiVersion 30): Kino drives the same download + import the gate screen does ----
