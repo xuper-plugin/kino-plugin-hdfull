@@ -2,7 +2,7 @@
 // languages and the logo of the hero's candidates. The screen is a pure view: loadHome reads it (TMDB + the catalog), keeps it
 // in memory and in kino.storage, readHome gives it back synchronously.
 import {
-  filtered, catRecentIds, idsToItems, langsForIds, ensureGenres, genreRailsFor, animeIds, LISTS, HOME_LISTS, ANIME_LISTS,
+  filtered, catRecentIds, idsToItems, titleCached, langsForIds, ensureGenres, genreRailsFor, animeIds, LISTS, HOME_LISTS, ANIME_LISTS,
 } from "../plugin.js";
 import { preHome } from "../prehome.js";
 import { seenRefs } from "./seen.js";
@@ -81,7 +81,8 @@ export async function loadHome() {
     const miss = refs.filter((r) => !known.has(r));
     const got = new Map((miss.length ? await idsToItems(miss, tv).catch(() => []) : []).map((c) => [c.ref, c]));
     const out = refs.map((r) => known.get(r) || got.get(r)).filter(Boolean);
-    if (out.length < refs.length) partial = true;
+    // short for a lookup that may still come in (not cached: rate limit / network); a poster-less or unknown title is settled
+    if (refs.some((r) => !(known.has(r) || got.has(r)) && !titleCached(r.slice(2), tv))) partial = true;
     return out;
   };
   const soft = (p) => p.catch(() => { partial = true; return []; });

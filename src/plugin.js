@@ -541,6 +541,14 @@ function card(m, ref) {
   };
 }
 
+/** TMDB does not know this title (404): a marker, so a caller can tell it from a lookup that failed and may still come in. */
+const markGone = (key) => cacheSet("gone:" + key, 1, 14 * DAY);
+/** The title (index id "123" / "i<imdb>") is settled: its answer is cached, or TMDB said it does not exist. */
+export function titleCached(id, tv) {
+  const key = `${tv ? "tv" : "mv"}:${lang()}:${id}`;
+  return !!(cacheGet(key) || cacheGet("gone:" + key));
+}
+
 /** A slim TMDB movie for one index id ("123" or "i<imdb>"), or null. */
 async function movieFor(id) {
   const key = `mv:${lang()}:${id}`;
@@ -550,8 +558,8 @@ async function movieFor(id) {
   try {
     if (id[0] !== "i") m = await tmdb("/movie/" + id);
     else m = ((await tmdb("/find/tt" + id.slice(1), { external_source: "imdb_id" })).movie_results || [])[0] || null;
-  } catch { return null; }
-  if (!m) return null;
+  } catch (e) { if (e && e.code === "not_found") markGone(key); return null; }
+  if (!m) { markGone(key); return null; }
   const s = slim(m, false);
   cacheSet(key, s, 14 * DAY);
   return s;
@@ -563,7 +571,7 @@ async function showFor(id) {
   const hit = cacheGet(key);
   if (hit) return hit;
   let m = null;
-  try { m = await tmdb("/tv/" + id); } catch { return null; }
+  try { m = await tmdb("/tv/" + id); } catch (e) { if (e && e.code === "not_found") markGone(key); return null; }
   const s = slim(m, true);
   cacheSet(key, s, 14 * DAY);
   return s;

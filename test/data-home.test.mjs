@@ -19,17 +19,18 @@ const fetchImpl = async (url) => {
   const body = u === BASE + "catalog.json" ? catalog : u === BASE + "genres.json" ? { genres } : null;
   return body ? new Response(JSON.stringify(body)) : new Response("nope", { status: 404 });
 };
-const item = (id, tv) => ({ id, ...(tv ? { name: "S" + id, first_air_date: "2024-01-01" } : { title: "M" + id, release_date: "2024-01-01" }), poster_path: "/p" + id + ".jpg", backdrop_path: "/b.jpg" });
+const item = (id, tv) => ({ id, ...(tv ? { name: "S" + id, first_air_date: "2024-01-01" } : { title: "M" + id, release_date: "2024-01-01" }), poster_path: id === ctl.noPoster ? null : "/p" + id + ".jpg", backdrop_path: "/b.jpg" });
 const list = (tv) => ({ results: ids.map((id) => item(id, tv)), total_pages: 1 });
 // calls: every TMDB answer; images: logo lookups; failAfter: answers after this many calls fail (the rate limit)
-const ctl = { calls: 0, images: 0, failAfter: Infinity };
+const ctl = { calls: 0, images: 0, failAfter: Infinity, noPoster: 0, gone: null, failPath: null };
 const tmdbFixture = new Proxy({}, {
-  getOwnPropertyDescriptor: () => ({ value: 1, enumerable: true, configurable: true }),
+  getOwnPropertyDescriptor: (_, p) => (ctl.gone && ctl.gone.test(String(p)) ? undefined : { value: 1, enumerable: true, configurable: true }),
   has: () => true,
   get: (_, p) => {
     p = String(p);
     if (++ctl.calls > ctl.failAfter) throw new Error("rate_limited");
     if (/\/images/.test(p)) ctl.images++;
+    if (ctl.failPath && ctl.failPath.test(p)) throw new Error("down");
     if (/^\/(movie|tv)\/\d+\/images/.test(p)) return { logos: [{ file_path: "/logo.png" }, { file_path: "/other.png" }] };
     if (/^\/(movie|tv)\/\d+/.test(p)) return item(Number(/\d+/.exec(p)[0]), p.startsWith("/tv"));
     if (p.startsWith("/discover")) return { results: [5, 6].map((id) => item(id, p.includes("/tv"))), total_pages: 1 }; // anime: m5/m6, s5/s6
@@ -44,7 +45,7 @@ async function boot(over = {}) {
   const home = await import("../src/data/home.js");
   const seen = await import("../src/data/seen.js");
   home.resetHome();
-  Object.assign(ctl, { calls: 0, images: 0, failAfter: Infinity });
+  Object.assign(ctl, { calls: 0, images: 0, failAfter: Infinity, noPoster: 0, gone: null, failPath: null });
   for (let i = 0; i < 100; i++) if ((await plugin.setupRun()).done) break;
   return { plugin, home, seen };
 }
@@ -179,4 +180,43 @@ test("seen capped at 40 inside loadHome", async () => {
   assert.ok(d.rows[0].items.length <= 14); // only 14 titles exist: duplicates collapse
   for (let i = 100; i < 160; i++) seen.noteSeen("m:" + i);
   assert.equal(seen.seenRefs().length, 40);
+});
+
+const later = async (fn) => { const now = Date.now; Date.now = () => now() + 31000; try { return await fn(); } finally { Date.now = now; } };
+
+test("a poster-less title does not make the copy partial (homeStale false after 31 s)", async () => {
+  const { home } = await boot();
+  ctl.noPoster = 2;
+  const d = await home.loadHome();
+  assert.ok(!d.partial);
+  assert.equal(await later(() => home.homeStale()), false);
+});
+
+test("an unknown TMDB id does not make the copy partial", async () => {
+  const { home } = await boot();
+  ctl.gone = /^\/movie\/3(\?|$)/;
+  const d = await home.loadHome();
+  assert.ok(!d.rows.find((r) => r.id === "recent").items.some((c) => c.id === "m3"));
+  assert.ok(!d.partial);
+  assert.equal(await later(() => home.homeStale()), false);
+});
+
+test("a rate-limited title does (stale after 30 s) and fills in on the next load", async () => {
+  const { home } = await boot();
+  ctl.failAfter = 9;
+  const d = await home.loadHome();
+  assert.equal(d.partial, true);
+  assert.equal(await later(() => home.homeStale()), true);
+  ctl.failAfter = Infinity;
+  const full = await home.loadHome();
+  assert.ok(!full.partial);
+  assert.ok(full.rows.find((r) => r.id === "recent").items.length > d.rows.find((r) => r.id === "recent").items.length);
+});
+
+test("a failed pop list marks partial", async () => {
+  const { home } = await boot();
+  ctl.failPath = /^\/movie\/popular/;
+  const d = await home.loadHome();
+  assert.equal(d.partial, true);
+  assert.ok(!d.rows.some((r) => r.id === "pop.m"));
 });
