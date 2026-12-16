@@ -11,7 +11,6 @@ const BASE = "https://github.com/xuper-plugin/kino-plugin-hdfull/releases/downlo
 const RESOLVER = "xuper-plugin/kino-plugin-kino-resolver";
 const installed = { [RESOLVER]: true };
 const route = { name: "main", params: {} };
-const BLOCKED_ES = "Abre HDFull desde el menú de Kino para empezar.";
 const fam = (id, title) => ({ id, title, ref: "browse:recent", items: [{ id: "m900", ref: "m:900", title: "Famili " + title, kind: "movie", poster: "https://image.tmdb.org/t/p/w342/x.jpg", ids: { tmdb: 900 } }] });
 const preFile = { v: 2, at: 1, tabs: { movies: { rows: [fam("browse:recent", "Peliculas")] }, series: { rows: [fam("browse:recentTv", "Series")] }, home: { at: 1, rows: [fam("home.1", "Inicio")], fresh: [], genre: {} } } };
 
@@ -89,7 +88,7 @@ test("not entered: hidden from Kino", async () => {
   await boot();
   assert.deepEqual(await plugin.home(), []);
   assert.deepEqual(await plugin.search("x"), []);
-  await assert.rejects(() => plugin.resolve("c:EvABCDEFGH"), (e) => e.code === "permission_denied" && e.userMessage === BLOCKED_ES);
+  await plugin.resolve("c:EvABCDEFGH").catch((e) => assert.notEqual(e.code, "permission_denied"));
   const settings = await view({ ready: true }, "phone", { name: "settings", params: {} });
   assert.ok(!keys(settings).includes("pwEnter"));
 });

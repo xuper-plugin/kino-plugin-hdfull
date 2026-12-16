@@ -7,7 +7,6 @@ const isEs = () => kino.language !== "en";
 
 export const KOFI = "https://ko-fi.com/xuperplugins";
 export const CAFECITO = "https://cafecito.app/xuperpluginx";
-export const BLOCKED = { es: "Abre HDFull desde el menú de Kino para empezar.", en: "Open HDFull from Kino's menu to start." };
 
 /** Whether the person already went past the welcome. */
 export const isSupporter = () => { try { return !!kino.storage.get("supporter"); } catch { return false; } };

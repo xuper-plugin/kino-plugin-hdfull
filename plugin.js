@@ -822,7 +822,6 @@ var LOGO_ASPECT = "1:1";
 var isEs = () => kino.language !== "en";
 var KOFI = "https://ko-fi.com/xuperplugins";
 var CAFECITO = "https://cafecito.app/xuperpluginx";
-var BLOCKED = { es: "Abre HDFull desde el men\xFA de Kino para empezar.", en: "Open HDFull from Kino's menu to start." };
 var isSupporter = () => {
   try {
     return !!kino.storage.get("supporter");
@@ -2842,7 +2841,6 @@ async function resolve(ref) {
   return stream;
 }
 async function resolveRef(ref) {
-  if (!isSupporter()) throw kino.error("permission_denied", "HDFull opens from its screen first", { userMessage: isEs2() ? BLOCKED.es : BLOCKED.en });
   const s = String(ref || "");
   const lazy = /^c:([ELSO][vsmog][A-Za-z0-9]{6,40})$/.exec(s);
   if (lazy) {

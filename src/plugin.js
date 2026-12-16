@@ -3,7 +3,7 @@
 import { makeStandardScreen } from "./std/index.js";
 import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
-import { isSupporter, enter, paywallView, BLOCKED, KOFI, CAFECITO } from "./paywall.js";
+import { isSupporter, enter, paywallView, KOFI, CAFECITO } from "./paywall.js";
 import { fetchPreHome, hasPreHome, dropPreHome, dropInvalidPreHome } from "./prehome.js";
 import { sectionTree } from "./ui/section.js";
 import { menuView, fromOf } from "./ui/menu.js";
@@ -1063,7 +1063,7 @@ export async function resolve(ref) {
 }
 
 async function resolveRef(ref) {
-  if (!isSupporter()) throw kino.error("permission_denied", "HDFull opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
+  // No welcome gate here: a title opened from Kino's own pages (Continuar viendo, other plugins) plays right away.
   const s = String(ref || "");
   const lazy = /^c:([ELSO][vsmog][A-Za-z0-9]{6,40})$/.exec(s);
   if (lazy) {
