@@ -1,0 +1,1110 @@
+{
+ "at": 1700000000000,
+ "seenAt": 0,
+ "hidden": 0,
+ "genre": {
+  "m1": "Acción",
+  "m3": "Comedia",
+  "s7": "Drama",
+  "s100": "anime",
+  "s101": "anime",
+  "s102": "anime",
+  "s103": "anime",
+  "s104": "anime",
+  "s105": "anime",
+  "s110": "anime",
+  "s111": "anime",
+  "s112": "anime",
+  "s113": "anime",
+  "s114": "anime",
+  "s115": "anime",
+  "m120": "anime",
+  "m121": "anime",
+  "m122": "anime",
+  "m123": "anime",
+  "m124": "anime"
+ },
+ "lang": {
+  "m1": "LE",
+  "m3": "LES",
+  "s7": "S",
+  "s100": "LS",
+  "m120": "O"
+ },
+ "logo": {
+  "m1": "https://img.test/logo/m1.png"
+ },
+ "rows": [
+  {
+   "id": "home.1",
+   "title": "Tendencias",
+   "titleEn": "Trending",
+   "items": [
+    {
+     "id": "m1",
+     "ref": "m:1",
+     "title": "Pelicula 1",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m1.jpg",
+     "backdrop": "https://img.test/b/m1.jpg",
+     "ids": {
+      "tmdb": 1001
+     }
+    },
+    {
+     "id": "m2",
+     "ref": "m:2",
+     "title": "Pelicula 2",
+     "kind": "movie",
+     "year": 2022,
+     "poster": "https://img.test/p/m2.jpg",
+     "ids": {
+      "tmdb": 1002
+     }
+    },
+    {
+     "id": "m3",
+     "ref": "m:3",
+     "title": "Pelicula 3",
+     "kind": "movie",
+     "year": 2023,
+     "poster": "https://img.test/p/m3.jpg",
+     "backdrop": "https://img.test/b/m3.jpg",
+     "ids": {
+      "tmdb": 1003
+     }
+    },
+    {
+     "id": "m4",
+     "ref": "m:4",
+     "title": "Pelicula 4",
+     "kind": "movie",
+     "year": 2024,
+     "poster": "https://img.test/p/m4.jpg",
+     "backdrop": "https://img.test/b/m4.jpg",
+     "ids": {
+      "tmdb": 1004
+     }
+    },
+    {
+     "id": "m5",
+     "ref": "m:5",
+     "title": "Pelicula 5",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m5.jpg",
+     "backdrop": "https://img.test/b/m5.jpg",
+     "ids": {
+      "tmdb": 1005
+     }
+    },
+    {
+     "id": "m6",
+     "ref": "m:6",
+     "title": "Pelicula 6",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m6.jpg",
+     "backdrop": "https://img.test/b/m6.jpg",
+     "ids": {
+      "tmdb": 1006
+     }
+    },
+    {
+     "id": "s7",
+     "ref": "s:7",
+     "title": "Serie 7",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s7.jpg",
+     "backdrop": "https://img.test/b/s7.jpg",
+     "ids": {
+      "tmdb": 1007
+     }
+    },
+    {
+     "id": "s8",
+     "ref": "s:8",
+     "title": "Serie 8",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s8.jpg",
+     "backdrop": "https://img.test/b/s8.jpg",
+     "ids": {
+      "tmdb": 1008
+     }
+    },
+    {
+     "id": "s9",
+     "ref": "s:9",
+     "title": "Serie 9",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s9.jpg",
+     "backdrop": "https://img.test/b/s9.jpg",
+     "ids": {
+      "tmdb": 1009
+     }
+    },
+    {
+     "id": "s10",
+     "ref": "s:10",
+     "title": "Serie 10",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s10.jpg",
+     "backdrop": "https://img.test/b/s10.jpg",
+     "ids": {
+      "tmdb": 1010
+     }
+    },
+    {
+     "id": "s11",
+     "ref": "s:11",
+     "title": "Serie 11",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s11.jpg",
+     "backdrop": "https://img.test/b/s11.jpg",
+     "ids": {
+      "tmdb": 1011
+     }
+    },
+    {
+     "id": "s12",
+     "ref": "s:12",
+     "title": "Serie 12",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s12.jpg",
+     "backdrop": "https://img.test/b/s12.jpg",
+     "ids": {
+      "tmdb": 1012
+     }
+    }
+   ]
+  },
+  {
+   "id": "home.2",
+   "title": "Películas en tendencia",
+   "titleEn": "Trending movies",
+   "items": [
+    {
+     "id": "m1",
+     "ref": "m:1",
+     "title": "Pelicula 1",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m1.jpg",
+     "backdrop": "https://img.test/b/m1.jpg",
+     "ids": {
+      "tmdb": 1001
+     }
+    },
+    {
+     "id": "m2",
+     "ref": "m:2",
+     "title": "Pelicula 2",
+     "kind": "movie",
+     "year": 2022,
+     "poster": "https://img.test/p/m2.jpg",
+     "backdrop": "https://img.test/b/m2.jpg",
+     "ids": {
+      "tmdb": 1002
+     }
+    },
+    {
+     "id": "m3",
+     "ref": "m:3",
+     "title": "Pelicula 3",
+     "kind": "movie",
+     "year": 2023,
+     "poster": "https://img.test/p/m3.jpg",
+     "backdrop": "https://img.test/b/m3.jpg",
+     "ids": {
+      "tmdb": 1003
+     }
+    },
+    {
+     "id": "m4",
+     "ref": "m:4",
+     "title": "Pelicula 4",
+     "kind": "movie",
+     "year": 2024,
+     "poster": "https://img.test/p/m4.jpg",
+     "backdrop": "https://img.test/b/m4.jpg",
+     "ids": {
+      "tmdb": 1004
+     }
+    },
+    {
+     "id": "m5",
+     "ref": "m:5",
+     "title": "Pelicula 5",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m5.jpg",
+     "backdrop": "https://img.test/b/m5.jpg",
+     "ids": {
+      "tmdb": 1005
+     }
+    },
+    {
+     "id": "m6",
+     "ref": "m:6",
+     "title": "Pelicula 6",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m6.jpg",
+     "backdrop": "https://img.test/b/m6.jpg",
+     "ids": {
+      "tmdb": 1006
+     }
+    },
+    {
+     "id": "m7",
+     "ref": "m:7",
+     "title": "Pelicula 7",
+     "kind": "movie",
+     "year": 2022,
+     "poster": "https://img.test/p/m7.jpg",
+     "backdrop": "https://img.test/b/m7.jpg",
+     "ids": {
+      "tmdb": 1007
+     }
+    },
+    {
+     "id": "m8",
+     "ref": "m:8",
+     "title": "Pelicula 8",
+     "kind": "movie",
+     "year": 2023,
+     "poster": "https://img.test/p/m8.jpg",
+     "backdrop": "https://img.test/b/m8.jpg",
+     "ids": {
+      "tmdb": 1008
+     }
+    }
+   ]
+  },
+  {
+   "id": "home.3",
+   "title": "Series en tendencia",
+   "titleEn": "Trending series",
+   "items": [
+    {
+     "id": "s7",
+     "ref": "s:7",
+     "title": "Serie 7",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s7.jpg",
+     "backdrop": "https://img.test/b/s7.jpg",
+     "ids": {
+      "tmdb": 1007
+     }
+    },
+    {
+     "id": "s8",
+     "ref": "s:8",
+     "title": "Serie 8",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s8.jpg",
+     "backdrop": "https://img.test/b/s8.jpg",
+     "ids": {
+      "tmdb": 1008
+     }
+    },
+    {
+     "id": "s9",
+     "ref": "s:9",
+     "title": "Serie 9",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s9.jpg",
+     "backdrop": "https://img.test/b/s9.jpg",
+     "ids": {
+      "tmdb": 1009
+     }
+    },
+    {
+     "id": "s10",
+     "ref": "s:10",
+     "title": "Serie 10",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s10.jpg",
+     "backdrop": "https://img.test/b/s10.jpg",
+     "ids": {
+      "tmdb": 1010
+     }
+    },
+    {
+     "id": "s11",
+     "ref": "s:11",
+     "title": "Serie 11",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s11.jpg",
+     "backdrop": "https://img.test/b/s11.jpg",
+     "ids": {
+      "tmdb": 1011
+     }
+    },
+    {
+     "id": "s12",
+     "ref": "s:12",
+     "title": "Serie 12",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s12.jpg",
+     "backdrop": "https://img.test/b/s12.jpg",
+     "ids": {
+      "tmdb": 1012
+     }
+    },
+    {
+     "id": "s13",
+     "ref": "s:13",
+     "title": "Serie 13",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s13.jpg",
+     "backdrop": "https://img.test/b/s13.jpg",
+     "ids": {
+      "tmdb": 1013
+     }
+    },
+    {
+     "id": "s14",
+     "ref": "s:14",
+     "title": "Serie 14",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s14.jpg",
+     "backdrop": "https://img.test/b/s14.jpg",
+     "ids": {
+      "tmdb": 1014
+     }
+    }
+   ]
+  },
+  {
+   "id": "recent",
+   "title": "Recién agregadas a HDFull",
+   "titleEn": "Recently added to HDFull",
+   "ref": "browse:recent",
+   "items": [
+    {
+     "id": "m30",
+     "ref": "m:30",
+     "title": "Pelicula 30",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m30.jpg",
+     "backdrop": "https://img.test/b/m30.jpg",
+     "ids": {
+      "tmdb": 1030
+     }
+    },
+    {
+     "id": "m31",
+     "ref": "m:31",
+     "title": "Pelicula 31",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m31.jpg",
+     "backdrop": "https://img.test/b/m31.jpg",
+     "ids": {
+      "tmdb": 1031
+     }
+    },
+    {
+     "id": "m32",
+     "ref": "m:32",
+     "title": "Pelicula 32",
+     "kind": "movie",
+     "year": 2022,
+     "poster": "https://img.test/p/m32.jpg",
+     "backdrop": "https://img.test/b/m32.jpg",
+     "ids": {
+      "tmdb": 1032
+     }
+    },
+    {
+     "id": "m33",
+     "ref": "m:33",
+     "title": "Pelicula 33",
+     "kind": "movie",
+     "year": 2023,
+     "poster": "https://img.test/p/m33.jpg",
+     "backdrop": "https://img.test/b/m33.jpg",
+     "ids": {
+      "tmdb": 1033
+     }
+    },
+    {
+     "id": "m34",
+     "ref": "m:34",
+     "title": "Pelicula 34",
+     "kind": "movie",
+     "year": 2024,
+     "poster": "https://img.test/p/m34.jpg",
+     "backdrop": "https://img.test/b/m34.jpg",
+     "ids": {
+      "tmdb": 1034
+     }
+    },
+    {
+     "id": "m35",
+     "ref": "m:35",
+     "title": "Pelicula 35",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m35.jpg",
+     "backdrop": "https://img.test/b/m35.jpg",
+     "ids": {
+      "tmdb": 1035
+     }
+    },
+    {
+     "id": "s36",
+     "ref": "s:36",
+     "title": "Serie 36",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s36.jpg",
+     "backdrop": "https://img.test/b/s36.jpg",
+     "ids": {
+      "tmdb": 1036
+     }
+    },
+    {
+     "id": "s37",
+     "ref": "s:37",
+     "title": "Serie 37",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s37.jpg",
+     "backdrop": "https://img.test/b/s37.jpg",
+     "ids": {
+      "tmdb": 1037
+     }
+    },
+    {
+     "id": "s38",
+     "ref": "s:38",
+     "title": "Serie 38",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s38.jpg",
+     "backdrop": "https://img.test/b/s38.jpg",
+     "ids": {
+      "tmdb": 1038
+     }
+    },
+    {
+     "id": "s39",
+     "ref": "s:39",
+     "title": "Serie 39",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s39.jpg",
+     "backdrop": "https://img.test/b/s39.jpg",
+     "ids": {
+      "tmdb": 1039
+     }
+    }
+   ]
+  },
+  {
+   "id": "recentTv",
+   "title": "Series recién agregadas",
+   "titleEn": "New series",
+   "ref": "browse:recentTv",
+   "items": [
+    {
+     "id": "s40",
+     "ref": "s:40",
+     "title": "Serie 40",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s40.jpg",
+     "backdrop": "https://img.test/b/s40.jpg",
+     "ids": {
+      "tmdb": 1040
+     }
+    },
+    {
+     "id": "s41",
+     "ref": "s:41",
+     "title": "Serie 41",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s41.jpg",
+     "backdrop": "https://img.test/b/s41.jpg",
+     "ids": {
+      "tmdb": 1041
+     }
+    },
+    {
+     "id": "s42",
+     "ref": "s:42",
+     "title": "Serie 42",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s42.jpg",
+     "backdrop": "https://img.test/b/s42.jpg",
+     "ids": {
+      "tmdb": 1042
+     }
+    },
+    {
+     "id": "s43",
+     "ref": "s:43",
+     "title": "Serie 43",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s43.jpg",
+     "backdrop": "https://img.test/b/s43.jpg",
+     "ids": {
+      "tmdb": 1043
+     }
+    },
+    {
+     "id": "s44",
+     "ref": "s:44",
+     "title": "Serie 44",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s44.jpg",
+     "backdrop": "https://img.test/b/s44.jpg",
+     "ids": {
+      "tmdb": 1044
+     }
+    },
+    {
+     "id": "s45",
+     "ref": "s:45",
+     "title": "Serie 45",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s45.jpg",
+     "backdrop": "https://img.test/b/s45.jpg",
+     "ids": {
+      "tmdb": 1045
+     }
+    },
+    {
+     "id": "s46",
+     "ref": "s:46",
+     "title": "Serie 46",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s46.jpg",
+     "backdrop": "https://img.test/b/s46.jpg",
+     "ids": {
+      "tmdb": 1046
+     }
+    }
+   ]
+  },
+  {
+   "id": "sec.m.genre.Acción",
+   "title": "Acción",
+   "titleEn": "Action",
+   "ref": "browse:genre:Acción",
+   "items": [
+    {
+     "id": "m50",
+     "ref": "m:50",
+     "title": "Pelicula 50",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m50.jpg",
+     "backdrop": "https://img.test/b/m50.jpg",
+     "ids": {
+      "tmdb": 1050
+     }
+    },
+    {
+     "id": "m51",
+     "ref": "m:51",
+     "title": "Pelicula 51",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m51.jpg",
+     "backdrop": "https://img.test/b/m51.jpg",
+     "ids": {
+      "tmdb": 1051
+     }
+    },
+    {
+     "id": "m52",
+     "ref": "m:52",
+     "title": "Pelicula 52",
+     "kind": "movie",
+     "year": 2022,
+     "poster": "https://img.test/p/m52.jpg",
+     "backdrop": "https://img.test/b/m52.jpg",
+     "ids": {
+      "tmdb": 1052
+     }
+    },
+    {
+     "id": "m53",
+     "ref": "m:53",
+     "title": "Pelicula 53",
+     "kind": "movie",
+     "year": 2023,
+     "poster": "https://img.test/p/m53.jpg",
+     "backdrop": "https://img.test/b/m53.jpg",
+     "ids": {
+      "tmdb": 1053
+     }
+    },
+    {
+     "id": "m54",
+     "ref": "m:54",
+     "title": "Pelicula 54",
+     "kind": "movie",
+     "year": 2024,
+     "poster": "https://img.test/p/m54.jpg",
+     "backdrop": "https://img.test/b/m54.jpg",
+     "ids": {
+      "tmdb": 1054
+     }
+    },
+    {
+     "id": "m55",
+     "ref": "m:55",
+     "title": "Pelicula 55",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m55.jpg",
+     "backdrop": "https://img.test/b/m55.jpg",
+     "ids": {
+      "tmdb": 1055
+     }
+    }
+   ]
+  },
+  {
+   "id": "sec.s.genre.Drama",
+   "title": "Drama",
+   "titleEn": "Drama",
+   "ref": "browse:genre:Drama",
+   "items": [
+    {
+     "id": "s60",
+     "ref": "s:60",
+     "title": "Serie 60",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s60.jpg",
+     "backdrop": "https://img.test/b/s60.jpg",
+     "ids": {
+      "tmdb": 1060
+     }
+    },
+    {
+     "id": "s61",
+     "ref": "s:61",
+     "title": "Serie 61",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s61.jpg",
+     "backdrop": "https://img.test/b/s61.jpg",
+     "ids": {
+      "tmdb": 1061
+     }
+    },
+    {
+     "id": "s62",
+     "ref": "s:62",
+     "title": "Serie 62",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s62.jpg",
+     "backdrop": "https://img.test/b/s62.jpg",
+     "ids": {
+      "tmdb": 1062
+     }
+    },
+    {
+     "id": "s63",
+     "ref": "s:63",
+     "title": "Serie 63",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s63.jpg",
+     "backdrop": "https://img.test/b/s63.jpg",
+     "ids": {
+      "tmdb": 1063
+     }
+    },
+    {
+     "id": "s64",
+     "ref": "s:64",
+     "title": "Serie 64",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s64.jpg",
+     "backdrop": "https://img.test/b/s64.jpg",
+     "ids": {
+      "tmdb": 1064
+     }
+    },
+    {
+     "id": "s65",
+     "ref": "s:65",
+     "title": "Serie 65",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s65.jpg",
+     "backdrop": "https://img.test/b/s65.jpg",
+     "ids": {
+      "tmdb": 1065
+     }
+    }
+   ]
+  },
+  {
+   "id": "animeAiring",
+   "title": "Anime en emisión",
+   "titleEn": "Airing anime",
+   "items": [
+    {
+     "id": "s100",
+     "ref": "s:100",
+     "title": "Serie 100",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s100.jpg",
+     "backdrop": "https://img.test/b/s100.jpg",
+     "ids": {
+      "tmdb": 1100
+     }
+    },
+    {
+     "id": "s101",
+     "ref": "s:101",
+     "title": "Serie 101",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s101.jpg",
+     "backdrop": "https://img.test/b/s101.jpg",
+     "ids": {
+      "tmdb": 1101
+     }
+    },
+    {
+     "id": "s102",
+     "ref": "s:102",
+     "title": "Serie 102",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s102.jpg",
+     "backdrop": "https://img.test/b/s102.jpg",
+     "ids": {
+      "tmdb": 1102
+     }
+    },
+    {
+     "id": "s103",
+     "ref": "s:103",
+     "title": "Serie 103",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s103.jpg",
+     "backdrop": "https://img.test/b/s103.jpg",
+     "ids": {
+      "tmdb": 1103
+     }
+    },
+    {
+     "id": "s104",
+     "ref": "s:104",
+     "title": "Serie 104",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s104.jpg",
+     "backdrop": "https://img.test/b/s104.jpg",
+     "ids": {
+      "tmdb": 1104
+     }
+    },
+    {
+     "id": "s105",
+     "ref": "s:105",
+     "title": "Serie 105",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s105.jpg",
+     "backdrop": "https://img.test/b/s105.jpg",
+     "ids": {
+      "tmdb": 1105
+     }
+    }
+   ]
+  },
+  {
+   "id": "anime",
+   "title": "Anime",
+   "titleEn": "Anime",
+   "items": [
+    {
+     "id": "s110",
+     "ref": "s:110",
+     "title": "Serie 110",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s110.jpg",
+     "backdrop": "https://img.test/b/s110.jpg",
+     "ids": {
+      "tmdb": 1110
+     }
+    },
+    {
+     "id": "s111",
+     "ref": "s:111",
+     "title": "Serie 111",
+     "kind": "series",
+     "year": 2021,
+     "poster": "https://img.test/p/s111.jpg",
+     "backdrop": "https://img.test/b/s111.jpg",
+     "ids": {
+      "tmdb": 1111
+     }
+    },
+    {
+     "id": "s112",
+     "ref": "s:112",
+     "title": "Serie 112",
+     "kind": "series",
+     "year": 2022,
+     "poster": "https://img.test/p/s112.jpg",
+     "backdrop": "https://img.test/b/s112.jpg",
+     "ids": {
+      "tmdb": 1112
+     }
+    },
+    {
+     "id": "s113",
+     "ref": "s:113",
+     "title": "Serie 113",
+     "kind": "series",
+     "year": 2023,
+     "poster": "https://img.test/p/s113.jpg",
+     "backdrop": "https://img.test/b/s113.jpg",
+     "ids": {
+      "tmdb": 1113
+     }
+    },
+    {
+     "id": "s114",
+     "ref": "s:114",
+     "title": "Serie 114",
+     "kind": "series",
+     "year": 2024,
+     "poster": "https://img.test/p/s114.jpg",
+     "backdrop": "https://img.test/b/s114.jpg",
+     "ids": {
+      "tmdb": 1114
+     }
+    },
+    {
+     "id": "s115",
+     "ref": "s:115",
+     "title": "Serie 115",
+     "kind": "series",
+     "year": 2020,
+     "poster": "https://img.test/p/s115.jpg",
+     "backdrop": "https://img.test/b/s115.jpg",
+     "ids": {
+      "tmdb": 1115
+     }
+    }
+   ]
+  },
+  {
+   "id": "animeMovies",
+   "title": "Películas de anime",
+   "titleEn": "Anime movies",
+   "items": [
+    {
+     "id": "m120",
+     "ref": "m:120",
+     "title": "Pelicula 120",
+     "kind": "movie",
+     "year": 2020,
+     "poster": "https://img.test/p/m120.jpg",
+     "backdrop": "https://img.test/b/m120.jpg",
+     "ids": {
+      "tmdb": 1120
+     }
+    },
+    {
+     "id": "m121",
+     "ref": "m:121",
+     "title": "Pelicula 121",
+     "kind": "movie",
+     "year": 2021,
+     "poster": "https://img.test/p/m121.jpg",
+     "backdrop": "https://img.test/b/m121.jpg",
+     "ids": {
+      "tmdb": 1121
+     }
+    },
+    {
+     "id": "m122",
+     "ref": "m:122",
+     "title": "Pelicula 122",
+     "kind": "movie",
+     "year": 2022,
+     "poster": "https://img.test/p/m122.jpg",
+     "backdrop": "https://img.test/b/m122.jpg",
+     "ids": {
+      "tmdb": 1122
+     }
+    },
+    {
+     "id": "m123",
+     "ref": "m:123",
+     "title": "Pelicula 123",
+     "kind": "movie",
+     "year": 2023,
+     "poster": "https://img.test/p/m123.jpg",
+     "backdrop": "https://img.test/b/m123.jpg",
+     "ids": {
+      "tmdb": 1123
+     }
+    },
+    {
+     "id": "m124",
+     "ref": "m:124",
+     "title": "Pelicula 124",
+     "kind": "movie",
+     "year": 2024,
+     "poster": "https://img.test/p/m124.jpg",
+     "backdrop": "https://img.test/b/m124.jpg",
+     "ids": {
+      "tmdb": 1124
+     }
+    }
+   ]
+  }
+ ],
+ "fresh": [
+  {
+   "id": "m30",
+   "ref": "m:30",
+   "title": "Pelicula 30",
+   "kind": "movie",
+   "year": 2020,
+   "poster": "https://img.test/p/m30.jpg",
+   "backdrop": "https://img.test/b/m30.jpg",
+   "ids": {
+    "tmdb": 1030
+   }
+  },
+  {
+   "id": "m31",
+   "ref": "m:31",
+   "title": "Pelicula 31",
+   "kind": "movie",
+   "year": 2021,
+   "poster": "https://img.test/p/m31.jpg",
+   "backdrop": "https://img.test/b/m31.jpg",
+   "ids": {
+    "tmdb": 1031
+   }
+  },
+  {
+   "id": "m32",
+   "ref": "m:32",
+   "title": "Pelicula 32",
+   "kind": "movie",
+   "year": 2022,
+   "poster": "https://img.test/p/m32.jpg",
+   "backdrop": "https://img.test/b/m32.jpg",
+   "ids": {
+    "tmdb": 1032
+   }
+  },
+  {
+   "id": "m33",
+   "ref": "m:33",
+   "title": "Pelicula 33",
+   "kind": "movie",
+   "year": 2023,
+   "poster": "https://img.test/p/m33.jpg",
+   "backdrop": "https://img.test/b/m33.jpg",
+   "ids": {
+    "tmdb": 1033
+   }
+  },
+  {
+   "id": "m34",
+   "ref": "m:34",
+   "title": "Pelicula 34",
+   "kind": "movie",
+   "year": 2024,
+   "poster": "https://img.test/p/m34.jpg",
+   "backdrop": "https://img.test/b/m34.jpg",
+   "ids": {
+    "tmdb": 1034
+   }
+  },
+  {
+   "id": "s36",
+   "ref": "s:36",
+   "title": "Serie 36",
+   "kind": "series",
+   "year": 2021,
+   "poster": "https://img.test/p/s36.jpg",
+   "backdrop": "https://img.test/b/s36.jpg",
+   "ids": {
+    "tmdb": 1036
+   }
+  },
+  {
+   "id": "s37",
+   "ref": "s:37",
+   "title": "Serie 37",
+   "kind": "series",
+   "year": 2022,
+   "poster": "https://img.test/p/s37.jpg",
+   "backdrop": "https://img.test/b/s37.jpg",
+   "ids": {
+    "tmdb": 1037
+   }
+  },
+  {
+   "id": "s38",
+   "ref": "s:38",
+   "title": "Serie 38",
+   "kind": "series",
+   "year": 2023,
+   "poster": "https://img.test/p/s38.jpg",
+   "backdrop": "https://img.test/b/s38.jpg",
+   "ids": {
+    "tmdb": 1038
+   }
+  },
+  {
+   "id": "s39",
+   "ref": "s:39",
+   "title": "Serie 39",
+   "kind": "series",
+   "year": 2024,
+   "poster": "https://img.test/p/s39.jpg",
+   "backdrop": "https://img.test/b/s39.jpg",
+   "ids": {
+    "tmdb": 1039
+   }
+  }
+ ]
+}
