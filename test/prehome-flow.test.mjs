@@ -29,7 +29,7 @@ const tmdbFixture = new Proxy({}, {
     : { results: [1, 2, 3, 4, 5].map((id) => item(id, String(p).includes("/tv"))), total_pages: 1 }),
 });
 const fam = (id, title) => ({ id, title, ref: "browse:recent", items: [{ id: "m900", ref: "m:900", title: "Famili " + title, kind: "movie", poster: "https://image.tmdb.org/t/p/w342/x.jpg" }] });
-const preFile = { v: 1, at: 1, tabs: { movies: { rows: [fam("browse:recent", "Peliculas")] }, series: { rows: [fam("browse:recentTv", "Series")] } } };
+const preFile = { v: 2, at: 1, tabs: { movies: { rows: [fam("browse:recent", "Peliculas")] }, series: { rows: [fam("browse:recentTv", "Series")] }, home: { at: 1, rows: [fam("home.1", "Inicio")], fresh: [], genre: {} } } };
 
 let requests = [], opts = {}, n = 0, plugin;
 const fetchImpl = async (url) => {
@@ -184,7 +184,8 @@ test("see-all on a famili row during import", async () => {
 test("the generator's output reads back through fetchPreHome", async () => {
   await boot();
   const d = await generate({ fetchImpl, tmdbFixture });
-  const gz = gzipSync(JSON.stringify(d));
+  // the generator still writes v1 (Task 5 moves it to v2): wrap its tabs as a v2 file
+  const gz = gzipSync(JSON.stringify({ ...d, v: 2, tabs: { ...d.tabs, home: { at: 1, rows: d.tabs.movies.rows, fresh: [], genre: {} } } }));
   globalThis.kino = createKino(manifest, { fetchImpl: async () => new Response(gz, { status: 200 }) }).kino;
   dropPreHome();
   assert.equal(await fetchPreHome(), true);

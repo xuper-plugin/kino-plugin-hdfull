@@ -541,6 +541,14 @@ function card(m, ref) {
   };
 }
 
+/** TMDB does not know this title (404): a marker, so a caller can tell it from a lookup that failed and may still come in. */
+const markGone = (key) => cacheSet("gone:" + key, 1, 14 * DAY);
+/** The title (index id "123" / "i<imdb>") is settled: its answer is cached, or TMDB said it does not exist. */
+export function titleCached(id, tv) {
+  const key = `${tv ? "tv" : "mv"}:${lang()}:${id}`;
+  return !!(cacheGet(key) || cacheGet("gone:" + key));
+}
+
 /** A slim TMDB movie for one index id ("123" or "i<imdb>"), or null. */
 async function movieFor(id) {
   const key = `mv:${lang()}:${id}`;
@@ -550,8 +558,8 @@ async function movieFor(id) {
   try {
     if (id[0] !== "i") m = await tmdb("/movie/" + id);
     else m = ((await tmdb("/find/tt" + id.slice(1), { external_source: "imdb_id" })).movie_results || [])[0] || null;
-  } catch { return null; }
-  if (!m) return null;
+  } catch (e) { if (e && e.code === "not_found") markGone(key); return null; }
+  if (!m) { markGone(key); return null; }
   const s = slim(m, false);
   cacheSet(key, s, 14 * DAY);
   return s;
@@ -563,7 +571,7 @@ async function showFor(id) {
   const hit = cacheGet(key);
   if (hit) return hit;
   let m = null;
-  try { m = await tmdb("/tv/" + id); } catch { return null; }
+  try { m = await tmdb("/tv/" + id); } catch (e) { if (e && e.code === "not_found") markGone(key); return null; }
   const s = slim(m, true);
   cacheSet(key, s, 14 * DAY);
   return s;
@@ -585,7 +593,7 @@ async function listPage(path, params, page, tv) {
 
 // ---- 4. rows / browse / search / details / episodes ----
 
-const LISTS = {
+export const LISTS = {
   trending: { path: "/trending/movie/week", key: "trending" },
   trendingTv: { path: "/trending/tv/week", key: "trendingTv", tv: true },
   popular: { path: "/movie/popular", key: "popular" },
@@ -607,7 +615,7 @@ export function animeAiringParams(now = Date.now()) {
   const day = (ms) => new Date(ms).toISOString().slice(0, 10);
   return { ...ANIME, "air_date.gte": day(now - ANIME_AIRING_DAYS * 86400000), "air_date.lte": day(now), "vote_count.gte": 10 };
 }
-const ANIME_LISTS = {
+export const ANIME_LISTS = {
   animeAiring: { path: "/discover/tv", params: () => animeAiringParams(), tv: true },
   anime: { path: "/discover/tv", params: () => ({ ...ANIME, "vote_count.gte": 50 }), tv: true },
   animeMovies: { path: "/discover/movie", params: () => ({ ...ANIME, "vote_count.gte": 50 }), tv: false },
@@ -618,10 +626,10 @@ const PAGE = 20;
 const MAX_TMDB_PAGES = 6;
 // TMDB calls a cold Home may make: 6 + 6 recent titles + 4 list pages + 3 anime pages = 19, under Kino's 20 per 10 s.
 const HOME_RECENT = 6;
-const HOME_LISTS = ["trending", "trendingTv", "popular", "popularTv"];
+export const HOME_LISTS = ["trending", "trendingTv", "popular", "popularTv"];
 
 /** Walks TMDB pages from [startPage], keeping only titles in the index, until [PAGE] items or the cap. */
-async function filtered(path, params, startPage, tv, maxPages = MAX_TMDB_PAGES) {
+export async function filtered(path, params, startPage, tv, maxPages = MAX_TMDB_PAGES) {
   const items = [];
   let page = startPage;
   let total = 1;
@@ -647,7 +655,7 @@ function langsOfCodes(codesStr) {
   return set;
 }
 /** id -> Set(language letters) for a batch of catalog ids: a movie from its codes, a series from a sample episode. */
-async function langsForIds(ids) {
+export async function langsForIds(ids) {
   const out = {};
   const items = await kino.catalog.get(ids);
   const byId = new Map(items.map((it) => [it.id, it]));
@@ -672,7 +680,7 @@ async function langsForIds(ids) {
 
 /** Prefixed catalog ids ("m:<id>"/"s:<id>") -> KinoItems, posters/titles from TMDB (cached by Kino),
  *  each with Latino/Sub language chips from the catalog codes. */
-async function idsToItems(ids, tv) {
+export async function idsToItems(ids, tv) {
   const [found, langs] = await Promise.all([
     Promise.all(ids.map((id) => (tv ? showFor : movieFor)(id.slice(2)))),
     langsForIds(ids).catch(() => ({})),
@@ -689,7 +697,7 @@ async function idsToItems(ids, tv) {
 }
 
 /** The index's own order (newest first), one page, details from TMDB live. */
-async function recent(cursor, size, tv) {
+export async function recent(cursor, size, tv) {
   const ids = catRecentIds(tv ? "series" : "movies"); // "m:<id>" / "s:<id>", newest first
   const from = Math.max(0, parseInt(cursor || "0", 10) || 0);
   const slice = ids.slice(from, from + size);
@@ -698,7 +706,7 @@ async function recent(cursor, size, tv) {
 }
 
 /** Download HDFull's genre map (genres.json) and cache it; refetch at most once a day. */
-async function ensureGenres() {
+export async function ensureGenres() {
   const at = Number(sGet(CK.genresAt)) || 0;
   if (sGet(CK.genres) && Date.now() - at < 86400000) return;
   const g = await fetchJson(ASSET_BASE + "/genres.json");
@@ -706,7 +714,7 @@ async function ensureGenres() {
 }
 
 /** The stored HDFull genre map, filtered to the tab's ids that are still in the catalog, biggest first. */
-function genreRailsFor(tv) {
+export function genreRailsFor(tv) {
   let map;
   try { map = JSON.parse(sGet(CK.genres) || "{}"); } catch { return []; }
   const prefix = tv ? "s:" : "m:";
@@ -734,7 +742,7 @@ export async function home() {
     if (r.status !== "fulfilled" || !r.value.items.length) return;
     const id = defs[i][0];
     if (ANIME_LISTS[id]) {
-      const ref = id === "anime" && hdAnimeIds().length ? "browse:hdgenre:" + encodeURIComponent(HD_ANIME) : "browse:" + id;
+      const ref = id === "anime" && animeIds().length ? "browse:hdgenre:" + encodeURIComponent(HD_ANIME) : "browse:" + id;
       rows.push({ id, title: t(id), ref, items: r.value.items, genre: "anime" });
       return;
     }
@@ -749,7 +757,7 @@ export async function home() {
 }
 
 /** HDFull's own anime ids (genres.json, stored by the screen), or [] before the screen has fetched it. */
-function hdAnimeIds() {
+export function animeIds() {
   try { return String(JSON.parse(sGet(CK.genres) || "{}")[HD_ANIME] || "").split(",").filter(Boolean); } catch { return []; }
 }
 
