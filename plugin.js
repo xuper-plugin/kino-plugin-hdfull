@@ -1194,7 +1194,6 @@ function heroSlides(data, kind) {
   if (hist.length) {
     return hist.map((c) => {
       const l = lineOf(data, c);
-      const ep = c.badges && c.badges[0] ? c.badges[0] : "";
       return {
         id: c.id,
         ref: c.ref,
@@ -1203,8 +1202,6 @@ function heroSlides(data, kind) {
         backdrop: c.backdrop,
         logo: data.logo ? data.logo[c.id] : void 0,
         ...l,
-        sub: [l.sub, ep].filter(Boolean).join(" \xB7 "),
-        subEn: [l.subEn, ep].filter(Boolean).join(" \xB7 "),
         tag: "SIGUE VIENDO",
         tagEn: "CONTINUE"
       };
@@ -1490,7 +1487,8 @@ function sectionData(data, key) {
 }
 var emptyView = (ctx, section2) => shell(ctx, { section: section2, root: sectionRoot(ctx && ctx.state, section2), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
   { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin5("Todav\xEDa no hay t\xEDtulos aqu\xED.", "No titles here yet.") },
-  { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin5("Vuelve cuando termine de importarse el cat\xE1logo.", "Come back when the catalog has finished importing.") }
+  // the hint only while the catalog is coming in
+  ...ctx && ctx.state && (ctx.state.importing || ctx.state.downloading || ctx.state.updating) ? [{ type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin5("Vuelve cuando termine de importarse el cat\xE1logo.", "Come back when the catalog has finished importing.") }] : []
 ] } });
 function sectionView(ctx, data, key) {
   const d = sectionData(data, key);
@@ -2922,7 +2920,7 @@ function bannerState(st) {
     importTotal: Number(st.total) || 0,
     updating: !!st.downloading,
     importFailed: !!st.empty && !busy,
-    searchWait: busy
+    searchWait: busy || !!st.empty
   };
 }
 async function screen(arg) {

@@ -83,6 +83,11 @@ test("sectionView: an empty section says so; Películas on the TV is the TV home
   const empty = sectionView(PHONE(), { ...fixture(), rows: [], fresh: [] }, "cat.1");
   assert.ok(nodes(empty).some((n) => n.key === "sectionEmpty"));
   assert.deepEqual(check(empty).dropped, []);
+  assert.ok(!nodes(empty).some((n) => n.key === "sectionEmptyHint"), "nothing importing: no come-back-later hint");
+  for (const flag of ["importing", "downloading"]) {
+    const imp = sectionView(PHONE({ [flag]: true }), { ...fixture(), rows: [], fresh: [] }, "cat.1");
+    assert.ok(nodes(imp).some((n) => n.key === "sectionEmptyHint"), flag);
+  }
   const tv = sectionView(TV(), fixture(), "kind.m");
   assert.ok(nodes(tv).some((n) => n.key === "tvNav") && nodes(tv).some((n) => n.type === "tabs" && n.value === "kind.m"));
 });

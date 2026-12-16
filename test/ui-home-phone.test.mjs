@@ -44,7 +44,10 @@ test("heroSlides: at most 5, only titles with a backdrop, from the curated row, 
 test("heroSlides: with history it is the history; a kind keeps its titles; no curated row falls back to fresh", () => {
   const h = heroSlides(withSeen());
   assert.deepEqual(h.map((x) => [x.ref, x.tag]), [["s:100", "SIGUE VIENDO"]]);
-  assert.ok(h[0].sub.endsWith("T1 · E2"));
+  assert.ok(!h[0].sub.includes("E2"), "no badge suffix: HDFull's badges are languages");
+  const lc = withSeen(); lc.rows[0] = { ...seenRow, items: [{ ...seenRow.items[0], badges: ["Latino"] }] };
+  const [slide] = heroSlides(lc);
+  assert.ok(!/Latino/.test(slide.sub + slide.subEn), "a language badge is not repeated in the hero line");
   assert.deepEqual(heroSlides(noSeen(fixture()), "s").map((x) => x.ref), ["s:7", "s:8", "s:9", "s:10", "s:11"]);
   const f = heroSlides({ ...fixture(), rows: [] });
   assert.equal(f[0].tag, "NUEVO");

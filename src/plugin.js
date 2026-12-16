@@ -1144,7 +1144,7 @@ const pctOf = (st) => { const t = Number(st.total) || 0; return t ? Math.min(99,
 function bannerState(st) {
   const busy = !!(st.importing || st.downloading);
   return { ...st, importing: !!st.importing, importPct: pctOf(st), importTitles: Number(st.cursor) || 0, importTotal: Number(st.total) || 0,
-    updating: !!st.downloading, importFailed: !!st.empty && !busy, searchWait: busy };
+    updating: !!st.downloading, importFailed: !!st.empty && !busy, searchWait: busy || !!st.empty };
 }
 
 export async function screen(arg) {

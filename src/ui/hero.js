@@ -62,9 +62,8 @@ export function heroSlides(data, kind) {
   if (hist.length) {
     return hist.map((c) => {
       const l = lineOf(data, c);
-      const ep = c.badges && c.badges[0] ? c.badges[0] : "";
       return { id: c.id, ref: c.ref, kind: c.kind, title: c.title, backdrop: c.backdrop, logo: data.logo ? data.logo[c.id] : undefined, ...l,
-        sub: [l.sub, ep].filter(Boolean).join(" · "), subEn: [l.subEn, ep].filter(Boolean).join(" · "), tag: "SIGUE VIENDO", tagEn: "CONTINUE" };
+        tag: "SIGUE VIENDO", tagEn: "CONTINUE" };
     });
   }
   const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;

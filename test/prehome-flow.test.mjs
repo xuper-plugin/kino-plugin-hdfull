@@ -143,6 +143,14 @@ test("download fails: famili's Home stays with the error banner; Reintentar down
   assert.ok(!st.importing && st.homeLoad);
 });
 
+test("download failed: the search button sends searchWait (search would answer nothing)", async () => {
+  let st = await fromStart({ catalog500: true });
+  st = merge(st, await ev("fetchCatalog", st));
+  assert.equal(st.empty, true);
+  const bar = nodes(await view(st)).find((x) => x.key === "searchButton");
+  assert.equal(bar.onPressed, "searchWait");
+});
+
 test("killed mid-import: reopening resumes on famili's Home", async () => {
   const st0 = await importing();
   await restart();

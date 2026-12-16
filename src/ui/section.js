@@ -41,7 +41,9 @@ export function sectionData(data, key) {
 
 const emptyView = (ctx, section) => shell(ctx, { section, root: sectionRoot(ctx && ctx.state, section), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
   { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin("Todavía no hay títulos aquí.", "No titles here yet.") },
-  { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin("Vuelve cuando termine de importarse el catálogo.", "Come back when the catalog has finished importing.") }] } });
+  // the hint only while the catalog is coming in
+  ...(ctx && ctx.state && (ctx.state.importing || ctx.state.downloading || ctx.state.updating)
+    ? [{ type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin("Vuelve cuando termine de importarse el catálogo.", "Come back when the catalog has finished importing.") }] : [])] } });
 
 /** The screen of a kind or category section ("kind.m", "kind.s", "cat.1") from [data]; the loading view while there is none. */
 export function sectionView(ctx, data, key) {
