@@ -45,7 +45,8 @@ test("first open shows the welcome, not the gate or the Home", async () => {
   assert.deepEqual(r, { state: { ready: true }, focus: "pwEnter" });
   assert.equal(requests.filter((u) => u.endsWith("home-screen.json.gz")).length, 1, "famili's Home downloads behind the welcome");
   const phone = keys(await view(r.state));
-  for (const k of ["pwTitle", "pwEnter", "pwKofi", "pwCafecito"]) assert.ok(phone.includes(k), k);
+  for (const k of ["pwSupportCard", "pwEnter", "pwKofi", "pwCafecito"]) assert.ok(phone.includes(k), k);
+  for (const k of ["pwTitle", "pwBody"]) assert.ok(!phone.includes(k), k + " is gone (owner, 2026-12-16)");
   const tv = await view(r.state, "tv");
   assert.ok(keys(tv).includes("pwQr") && keys(tv).includes("pwQr2"));
   for (const k of ["pwQr", "pwQr2"]) assert.equal(nodes(tv).find((x) => x.key === k).size, "medium", k);

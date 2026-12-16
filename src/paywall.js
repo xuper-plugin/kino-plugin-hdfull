@@ -15,16 +15,12 @@ export const enter = () => kino.storage.set("supporter", JSON.stringify({ at: Da
 
 const T = {
   es: {
-    title: "HDFull es especial",
-    body: "A diferencia de otros plugins, HDFull funciona con un servidor propio que revisa el sitio cada 6 horas y mantiene al día miles de películas y series que se ven sin captcha. Ese servidor cuesta dinero cada mes.",
     pitch: "Apoyar es voluntario: si HDFull te sirve, con lo que quieras, desde 1 dólar, nos ayudas a mantenerlo vivo para ti y para todos.",
     support: "¿Quieres apoyar?",
     kofi: "☕ Apoyar en Ko-fi", cafecito: "☕ Apoyar en Cafecito", scan: "O escanea el código con tu celular:",
     enter: "Ingresar", enterHint: "Puedes entrar ahora, apoyes o no.",
   },
   en: {
-    title: "HDFull is special",
-    body: "Unlike other plugins, HDFull runs on its own server that checks the site every 6 hours and keeps thousands of captcha-free movies and series up to date. That server costs money every month.",
     pitch: "Support is voluntary: if HDFull is useful to you, any amount from 1 dollar helps keep it alive for you and everyone.",
     support: "Want to support?",
     kofi: "☕ Support on Ko-fi", cafecito: "☕ Support on Cafecito", scan: "Or scan the code with your phone:",
@@ -52,8 +48,6 @@ export function paywallView(ctx) {
   ];
   const children = [
     { type: "Image", key: "pwMark", url: LOGO, aspect: LOGO_ASPECT, fit: "contain", h: 48, alt: "HDFull", altEn: "HDFull" },
-    { type: "Text", key: "pwTitle", style: "h2", bold: true, textAlign: "center", text: T.es.title, textEn: T.en.title },
-    { type: "Text", key: "pwBody", style: "p", textAlign: "center", text: T.es.body, textEn: T.en.body },
     { type: "Card", key: "pwSupportCard", variant: "outlined", children: [{ type: "Column", key: "pwSupportIn", padding: 16, gap: 12, crossAxisAlignment: "center", children: [
       { type: "Text", key: "pwSupport", style: "h4", bold: true, textAlign: "center", text: T.es.support, textEn: T.en.support },
       { type: "Text", key: "pwPitch", style: "p", textAlign: "center", text: T.es.pitch, textEn: T.en.pitch },
