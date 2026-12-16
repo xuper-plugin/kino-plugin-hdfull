@@ -32,10 +32,14 @@ export function railNode(row, { wide = false, focus } = {}) {
   const key = "rail-" + slug(row.id);
   const titleEn = row.titleEn || row.title;
   if (!focus) return { type: "titleRail", key, title: row.title, titleEn, ...(row.ref ? { ref: row.ref } : {}), items };
+  // «Ver todo» is the row's last card (one press less with a remote than a button in the heading): a plain titleCard, no art of its own
+  const more = row.ref ? [{ type: "titleCard", key: key + "-more", size: wide ? "large" : "medium", onTap: { go: { browse: { ref: row.ref, title: row.title, titleEn } } },
+    item: { id: key + "-more", ref: key + "-more", title: "Ver todo", kind: "movie" } }] : [];
   return { type: "Column", key, gap: 8, children: [
     { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin(row.title, titleEn) },
     { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
       ...items.map((it, i) => ({ type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })),
+      ...more,
     ] },
   ] };
 }

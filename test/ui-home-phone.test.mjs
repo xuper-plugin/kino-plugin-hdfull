@@ -78,7 +78,11 @@ test("homeView: nav chips first, the hero, the rows, the end gap; the tree is va
   assert.deepEqual(col.children.map((n) => n.key), ["navChips", "top10", "rail-recent", "rail-recentTv", "rail-animeAiring", "rail-anime", "rail-animeMovies"]);
   assert.equal(scroll.children[2].key, "homeEnd");
   assert.deepEqual(check(tree).dropped, []);
-  assert.ok(countNodes(tree) <= 800, "node count: " + countNodes(tree));
+  const norm = check(tree).tree;
+  assert.ok(countNodes(norm) > 50 && countNodes(norm) <= 600, "node count: " + countNodes(norm));
+  const depth = (n, d = 1) => Math.max(d, ...Object.values(n).flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v) => v && typeof v === "object").map((v) => (typeof v.type === "string" ? depth(v, d + 1) : depth(v, d))));
+  assert.ok(depth(tree) <= 8, "depth " + depth(tree));
+  assert.ok(nodes(tree).filter((n) => n.animate).length <= 24);
   noBad(tree);
   const nums = nodes(col.children[1]).filter((n) => n.key && n.key.startsWith("topN-"));
   assert.equal(nums.length, 10);
