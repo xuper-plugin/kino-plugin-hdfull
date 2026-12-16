@@ -500,7 +500,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     ok: !!(a && a.ok),
     items: a && a.ok && Array.isArray(a.items) ? a.items.filter((x) => x && x.id && x.ref && x.title).slice(0, 40).map((x) => ({ ...x, id: ("p" + index + "~" + x.id).slice(0, 128), origin: a.repo })) : []
   });
-  const memo2 = /* @__PURE__ */ new Map();
+  const memo3 = /* @__PURE__ */ new Map();
   const log = (...a) => {
     try {
       kino2.log("[std]", ...a);
@@ -554,10 +554,10 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return TAB_IDS.includes(t2) ? t2 : null;
   };
   function dataOf(tab) {
-    if (memo2.has(tab)) return memo2.get(tab).data;
+    if (memo3.has(tab)) return memo3.get(tab).data;
     const snap = readSnap(tab) || homeSeed(tab);
     if (snap) {
-      memo2.set(tab, { data: snap, whole: false });
+      memo3.set(tab, { data: snap, whole: false });
       return snap;
     }
     return null;
@@ -585,7 +585,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return TAB_IDS.includes(a.tab) ? a.tab : null;
   };
   function needed(tab) {
-    return memo2.get(tab) && memo2.get(tab).whole ? [] : [tab];
+    return memo3.get(tab) && memo3.get(tab).whole ? [] : [tab];
   }
   function screen2(ctx) {
     const c = ctx || {};
@@ -606,7 +606,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     const st = c.state && typeof c.state === "object" ? c.state : {};
     const tab = TAB_IDS.includes(st.tab) ? st.tab : tabFromArgs(c.route) ?? stored() ?? TAB_IDS[0];
     const data = enrich(dataOf(tab));
-    const loaded = TAB_IDS.map((t2) => memo2.get(t2)).filter(Boolean).map((m) => m.data);
+    const loaded = TAB_IDS.map((t2) => memo3.get(t2)).filter(Boolean).map((m) => m.data);
     const pending = Array.isArray(st.pending) && st.pending.length > 0;
     const searching = st.searching === true;
     if (page) {
@@ -660,7 +660,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     }
     const data = tabOf(page2);
     if (data) {
-      memo2.set(tab, { data, whole: true });
+      memo3.set(tab, { data, whole: true });
       writeSnap(tab, data);
     }
     return data !== null;
@@ -691,7 +691,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
       const failed = { ...state.failed || {} };
       delete failed[tab];
       const pending = [tab, ...Array.isArray(state.pending) ? state.pending.filter((t2) => t2 !== tab) : []];
-      return { state: { tab, pending: memo2.get(tab) && memo2.get(tab).whole ? pending.slice(1) : pending, failed } };
+      return { state: { tab, pending: memo3.get(tab) && memo3.get(tab).whole ? pending.slice(1) : pending, failed } };
     },
     retry({ state }) {
       const tab = TAB_IDS.includes(state.tab) ? state.tab : TAB_IDS[0];
@@ -722,7 +722,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
       const failed = { ...state.failed || {} };
       if (next.startsWith("meta:")) {
         const tab = next.slice(5);
-        const m = memo2.get(tab);
+        const m = memo3.get(tab);
         if (!m) return { state: { pending: rest } };
         const ask = (x) => ({ id: x.id, title: x.title, kind: x.kind, ...x.year !== void 0 ? { year: x.year } : {} });
         const noOwnSlides = m.data.slides.length === 0;
@@ -802,7 +802,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return handler ? await handler({ ...e, state: e.state || {} }) ?? null : null;
   }
   function invalidate() {
-    memo2.clear();
+    memo3.clear();
     dropped = true;
     for (const t2 of TAB_IDS) {
       try {
@@ -1135,6 +1135,18 @@ var sDel = (k) => {
   }
 };
 var UPSERT_BATCH = 500;
+var IMPORT_BUDGET_MS = 3e3;
+var memo2 = null;
+var parsedMemo = null;
+var conversions = 0;
+var __importStats = () => ({ conversions });
+function converted(catalog) {
+  if (!memo2 || memo2.version !== catalog.version || memo2.movies !== catalog.movies || memo2.series !== catalog.series) {
+    conversions++;
+    memo2 = { version: catalog.version, movies: catalog.movies, series: catalog.series, ...catalogItems2(catalog.movies, catalog.series) };
+  }
+  return memo2;
+}
 async function importing() {
   if (sGet(CK.assetRaw)) return true;
   if (!hasPreHome()) return false;
@@ -1147,19 +1159,23 @@ async function importing() {
 var stillDownloading = () => kino.error("unavailable", "catalog importing", { userMessage: t("stillDownloading") });
 async function importCatalog(catalog, opts = {}) {
   const batch = Math.max(1, Math.min(UPSERT_BATCH, opts.batch || UPSERT_BATCH));
-  const { items, recentMovies, recentSeries } = catalogItems2(catalog.movies, catalog.series);
+  const budgetMs = opts.budgetMs || 0;
+  const now = opts.now || Date.now;
+  const start = now();
+  const { items, recentMovies, recentSeries } = converted(catalog);
   let cursor = Number(sGet(CK.cursor)) || 0;
   if (sGet(CK.impVer) !== catalog.version) {
     cursor = 0;
     sSet(CK.impVer, catalog.version);
   }
   if (cursor > items.length) cursor = 0;
-  const end = Math.min(cursor + batch, items.length);
-  if (cursor < end) {
+  do {
+    const end = Math.min(cursor + batch, items.length);
+    if (cursor >= end) break;
     await kino.catalog.upsert(items.slice(cursor, end));
     cursor = end;
     sSet(CK.cursor, String(cursor));
-  }
+  } while (cursor < items.length && now() - start < budgetMs);
   if (cursor >= items.length) {
     sSet(CK.recentM, JSON.stringify(recentMovies));
     sSet(CK.recentS, JSON.stringify(recentSeries));
@@ -1313,7 +1329,7 @@ async function startFullImport(catalog) {
   sDel(CK.cursor);
   sDel(CK.impVer);
   sSet(CK.assetRaw, JSON.stringify(catalog));
-  sSet(CK.importTotal, String(catalogItems2(catalog.movies, catalog.series).items.length));
+  sSet(CK.importTotal, String(converted(catalog).items.length));
 }
 async function applyPending() {
   const raw = sGet(CK.pending);
@@ -2147,7 +2163,7 @@ async function screenEvent(ev) {
         }
         const stash = parseStash(raw);
         if (!stash) return { state: { importing: false, ready: true, downloading: true } };
-        const r = await importCatalog(stash, { batch: UPSERT_BATCH });
+        const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
         if (r.done) {
           sDel(CK.assetRaw);
           sDel(CK.importTotal);
@@ -2181,8 +2197,11 @@ async function screenEvent(ev) {
   }
 }
 function parseStash(raw) {
+  if (parsedMemo && parsedMemo.raw === raw) return parsedMemo.stash;
   try {
-    return JSON.parse(raw);
+    const stash = JSON.parse(raw);
+    parsedMemo = { raw, stash };
+    return stash;
   } catch {
     sDel(CK.assetRaw);
     sDel(CK.cursor);
@@ -2195,7 +2214,7 @@ function stashDownload(c) {
   sSet(CK.assetRaw, JSON.stringify(c));
   sDel(CK.cursor);
   sDel(CK.impVer);
-  const total = catalogItems2(c.movies, c.series).items.length;
+  const total = converted(c).items.length;
   sSet(CK.importTotal, String(total));
   return total;
 }
@@ -2224,7 +2243,7 @@ async function setupRun() {
   }
   const stash = parseStash(raw);
   if (!stash) return { done: false, progress: 0, label: setupT("setupMissing") };
-  const r = await importCatalog(stash, { batch: UPSERT_BATCH });
+  const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
   if (r.done) {
     sDel(CK.assetRaw);
     sDel(CK.importTotal);
@@ -2242,6 +2261,7 @@ async function settingsStatus(key) {
 var proto_catalog_search = catalogDoor(search);
 var proto_catalog_episodes = catalogEpisodesDoor(episodes);
 export {
+  __importStats,
   animeAiringParams,
   animeOnlyInAnimeRows,
   applyDelta,

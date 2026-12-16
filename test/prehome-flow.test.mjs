@@ -43,6 +43,9 @@ const fetchImpl = async (url) => {
   }
   return new Response("nope", { status: 404 });
 };
+// A tick imports every batch that fits in 3 s; this clock jumps 1.5 s per read so a tick lands 2 batches (1000 of 1205 items) and the import stays in flight across it.
+let clock = Date.now();
+Date.now = () => (clock += 1500);
 async function boot(o = {}) {
   opts = o; requests = [];
   globalThis.kino = createKino(manifest, { lang: "es-CO", device: "phone", fetchImpl, tmdbFixture }).kino;

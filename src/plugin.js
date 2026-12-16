@@ -177,6 +177,17 @@ const sGet = (k) => { try { return kino.storage.get(k); } catch { return null; }
 const sSet = (k, v) => { try { kino.storage.set(k, v); } catch { /* storage full */ } };
 const sDel = (k) => { try { kino.storage.remove(k); } catch { /* ignore */ } };
 const UPSERT_BATCH = 500;
+const IMPORT_BUDGET_MS = 3000; // per tick: Kino events have their own time limit
+// The converted catalog and the parsed stash, kept across ticks (a recycled runtime just converts once more).
+let memo = null, parsedMemo = null, conversions = 0;
+export const __importStats = () => ({ conversions });
+function converted(catalog) {
+  if (!memo || memo.version !== catalog.version || memo.movies !== catalog.movies || memo.series !== catalog.series) {
+    conversions++;
+    memo = { version: catalog.version, movies: catalog.movies, series: catalog.series, ...catalogItems(catalog.movies, catalog.series) };
+  }
+  return memo;
+}
 
 /** An import is in flight (its stash is there), or the catalog is empty while famili's Home is kept (the download is on its way). */
 async function importing() {
@@ -194,16 +205,21 @@ const stillDownloading = () => kino.error("unavailable", "catalog importing", { 
  */
 export async function importCatalog(catalog, opts = {}) {
   const batch = Math.max(1, Math.min(UPSERT_BATCH, opts.batch || UPSERT_BATCH));
-  const { items, recentMovies, recentSeries } = catalogItems(catalog.movies, catalog.series);
+  const budgetMs = opts.budgetMs || 0;
+  const now = opts.now || Date.now;
+  const start = now();
+  const { items, recentMovies, recentSeries } = converted(catalog);
   let cursor = Number(sGet(CK.cursor)) || 0;
   if (sGet(CK.impVer) !== catalog.version) { cursor = 0; sSet(CK.impVer, catalog.version); } // a new version restarts
   if (cursor > items.length) cursor = 0;
-  const end = Math.min(cursor + batch, items.length);
-  if (cursor < end) {
+  // At least one batch; more only while the budget lasts (checked before starting each, never mid-batch).
+  do {
+    const end = Math.min(cursor + batch, items.length);
+    if (cursor >= end) break;
     await kino.catalog.upsert(items.slice(cursor, end));
     cursor = end;
     sSet(CK.cursor, String(cursor));
-  }
+  } while (cursor < items.length && now() - start < budgetMs);
   if (cursor >= items.length) {
     sSet(CK.recentM, JSON.stringify(recentMovies));
     sSet(CK.recentS, JSON.stringify(recentSeries));
@@ -390,7 +406,7 @@ async function startFullImport(catalog) {
   sDel(CK.cursor);
   sDel(CK.impVer);
   sSet(CK.assetRaw, JSON.stringify(catalog));
-  sSet(CK.importTotal, String(catalogItems(catalog.movies, catalog.series).items.length));
+  sSet(CK.importTotal, String(converted(catalog).items.length));
 }
 
 /** Apply the update the job pre-downloaded (a delta, or a "full" marker). Returns true if it did work. */
@@ -1203,7 +1219,7 @@ export async function screenEvent(ev) {
         const stash = parseStash(raw);
         // A corrupt or truncated stash: dropped, and the gate downloads the catalog again.
         if (!stash) return { state: { importing: false, ready: true, downloading: true } };
-        const r = await importCatalog(stash, { batch: UPSERT_BATCH });
+        const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
         if (r.done) {
           sDel(CK.assetRaw); sDel(CK.importTotal);
           dropPreHome(); standard().invalidate(); // own rows from now on
@@ -1240,7 +1256,8 @@ export async function screenEvent(ev) {
  * its cursor are dropped, so the next step (setupRun, or the gate's next tick) downloads it again instead of failing forever.
  */
 function parseStash(raw) {
-  try { return JSON.parse(raw); } catch {
+  if (parsedMemo && parsedMemo.raw === raw) return parsedMemo.stash;
+  try { const stash = JSON.parse(raw); parsedMemo = { raw, stash }; return stash; } catch {
     sDel(CK.assetRaw); sDel(CK.cursor); sDel(CK.impVer); sDel(CK.importTotal);
     return null;
   }
@@ -1251,7 +1268,7 @@ function stashDownload(c) {
   sSet(CK.assetRaw, JSON.stringify(c));
   sDel(CK.cursor);
   sDel(CK.impVer);
-  const total = catalogItems(c.movies, c.series).items.length;
+  const total = converted(c).items.length;
   sSet(CK.importTotal, String(total));
   return total;
 }
@@ -1283,7 +1300,7 @@ export async function setupRun() {
   const stash = parseStash(raw);
   // A corrupt or truncated stash was dropped: the next step downloads the catalog again.
   if (!stash) return { done: false, progress: 0, label: setupT("setupMissing") };
-  const r = await importCatalog(stash, { batch: UPSERT_BATCH });
+  const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
   if (r.done) {
     sDel(CK.assetRaw); sDel(CK.importTotal);
     return { done: true, progress: 1 };
