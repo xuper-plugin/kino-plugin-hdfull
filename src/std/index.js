@@ -1,3 +1,6 @@
+// NOTE: HDFull's copy is a FORK of the golden std (1.11.2) with three additions the golden lacks: `topNodes` (nodes above the
+// rows: the import progress card), `searchBlocked` (the search button waits while importing) and `invalidate()` (forget the kept
+// tab copies). Any sync from the golden copy MUST keep them (src/plugin.js standard() uses all three).
 // std 1.10.2 (HDFull) — the standard screen of the xuper-plugin site plugins (golden copy: C:\dev\xuper-plugin\_standard\src\std).
 // Copy this folder as it is into a plugin's src/std/; a change goes to the golden copy first, then to every plugin.
 //

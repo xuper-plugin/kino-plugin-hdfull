@@ -177,6 +177,7 @@ const sGet = (k) => { try { return kino.storage.get(k); } catch { return null; }
 const sSet = (k, v) => { try { kino.storage.set(k, v); } catch { /* storage full */ } };
 const sDel = (k) => { try { kino.storage.remove(k); } catch { /* ignore */ } };
 const UPSERT_BATCH = 500;
+const IMPORT_TICK_MS = 2500; // the import tick's timer: with its 3 s budget the plugin is not busy all the time (as MegaVideo's CATCHUP_MS)
 const IMPORT_BUDGET_MS = 3000; // per tick: Kino events have their own time limit
 // The converted catalog and the parsed stash, kept across ticks (a recycled runtime just converts once more).
 let memo = null, parsedMemo = null, conversions = 0;
@@ -191,7 +192,7 @@ function converted(catalog) {
 
 /** An import is in flight (its stash is there), or the catalog is empty while famili's Home is kept (the download is on its way). */
 async function importing() {
-  if (sGet(CK.assetRaw)) return true;
+  if (sGet(CK.importTotal)) return true; // set and deleted together with the stash (stashDownload, startFullImport / importTick done, setupRun done, parseStash drop), without reading its ~700 KB
   if (!hasPreHome()) return false;
   try { return (await kino.catalog.count()) === 0; } catch { return false; }
 }
@@ -1101,7 +1102,7 @@ function gateView(state, device) {
     appBar: gateBar(),
     body: { type: "Column", mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, children },
   };
-  return tick ? { ...tree, every: [{ ms: 1000, event: tick }] } : tree;
+  return tick ? { ...tree, every: [{ ms: tick === "importTick" ? IMPORT_TICK_MS : 1000, event: tick }] } : tree;
 }
 
 /** A tab's rows for the standard screen (catalog + TMDB): the recently added titles first (the hero's slides come from
@@ -1164,7 +1165,10 @@ export async function screen(arg) {
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
     if (state.pre) { // famili's Home under the progress card while the catalog comes in; its own timer drives the download/import
       const tree = await standard().screen(c);
-      const tick = !state.downloading && !state.importing ? [] : [{ ms: 1000, event: state.downloading ? "fetchCatalog" : "importTick" }];
+      // Not while a tab is still to be loaded: std's tick (its pre rows) goes first, then the download/import starts.
+      const tabPending = (Array.isArray(state.pending) ? state.pending : []).some((t) => !String(t).startsWith("meta:"));
+      const tick = tabPending || (!state.downloading && !state.importing) ? []
+        : [{ ms: state.downloading ? 1000 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" }];
       return { ...tree, every: [].concat(tree.every || [], tick) };
     }
     if (state.downloading) return gateView({ ...state, phase: "downloading" }, device);
@@ -1210,6 +1214,13 @@ export async function screenEvent(ev) {
         // next tick (a single fetch can't report byte progress, so the bar is indeterminate).
         return { state: { downloading: true, empty: false } };
       case "fetchCatalog": {
+        // Kino's setup may have got there first: resume its stash, or finish if the catalog is already in.
+        const stashed = sGet(CK.assetRaw);
+        if (stashed || (await kino.catalog.count()) > 0) {
+          if (stashed) return { state: { downloading: false, empty: false, importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 } };
+          dropPreHome(); standard().invalidate();
+          return ready(ev, { importing: false, downloading: false, pre: false });
+        }
         const c = await fetchCatalog();
         if (!c) return { state: { downloading: false, ready: true, empty: true }, toast: { text: "No se pudo descargar; reintenta", textEn: "Download failed; try again", role: "error" } };
         const total = stashDownload(c);

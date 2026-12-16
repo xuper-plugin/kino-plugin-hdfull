@@ -1135,6 +1135,7 @@ var sDel = (k) => {
   }
 };
 var UPSERT_BATCH = 500;
+var IMPORT_TICK_MS = 2500;
 var IMPORT_BUDGET_MS = 3e3;
 var memo2 = null;
 var parsedMemo = null;
@@ -1148,7 +1149,7 @@ function converted(catalog) {
   return memo2;
 }
 async function importing() {
-  if (sGet(CK.assetRaw)) return true;
+  if (sGet(CK.importTotal)) return true;
   if (!hasPreHome()) return false;
   try {
     return await kino.catalog.count() === 0;
@@ -2055,7 +2056,7 @@ function gateView2(state, device) {
     appBar: gateBar(),
     body: { type: "Column", mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, children }
   };
-  return tick ? { ...tree, every: [{ ms: 1e3, event: tick }] } : tree;
+  return tick ? { ...tree, every: [{ ms: tick === "importTick" ? IMPORT_TICK_MS : 1e3, event: tick }] } : tree;
 }
 var VIEW_RECENT = 9;
 var VIEW_GENRES = 6;
@@ -2113,7 +2114,8 @@ async function screen(arg) {
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
     if (state.pre) {
       const tree = await standard().screen(c);
-      const tick = !state.downloading && !state.importing ? [] : [{ ms: 1e3, event: state.downloading ? "fetchCatalog" : "importTick" }];
+      const tabPending = (Array.isArray(state.pending) ? state.pending : []).some((t2) => !String(t2).startsWith("meta:"));
+      const tick = tabPending || !state.downloading && !state.importing ? [] : [{ ms: state.downloading ? 1e3 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" }];
       return { ...tree, every: [].concat(tree.every || [], tick) };
     }
     if (state.downloading) return gateView2({ ...state, phase: "downloading" }, device);
@@ -2151,6 +2153,13 @@ async function screenEvent(ev) {
       case "download":
         return { state: { downloading: true, empty: false } };
       case "fetchCatalog": {
+        const stashed = sGet(CK.assetRaw);
+        if (stashed || await kino.catalog.count() > 0) {
+          if (stashed) return { state: { downloading: false, empty: false, importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 } };
+          dropPreHome();
+          standard().invalidate();
+          return ready(ev, { importing: false, downloading: false, pre: false });
+        }
         const c = await fetchCatalog();
         if (!c) return { state: { downloading: false, ready: true, empty: true }, toast: { text: "No se pudo descargar; reintenta", textEn: "Download failed; try again", role: "error" } };
         const total = stashDownload(c);

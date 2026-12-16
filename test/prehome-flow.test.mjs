@@ -95,7 +95,7 @@ test("the import runs on the tick under the card", async () => {
   assert.ok(isStd(tree));
   const pct = Math.floor((st.cursor / st.total) * 100);
   assert.ok(txt(tree).includes(`Descargando catálogo… ${pct} %`));
-  assert.ok(everyOf(tree).some((e) => e.ms === 1000 && e.event === "importTick"));
+  assert.ok(everyOf(tree).some((e) => e.ms === 2500 && e.event === "importTick"));
   assert.ok(!txt(tree).includes('"fetchCatalog"'));
 });
 
@@ -225,4 +225,38 @@ test("browse: only the catalog-backed lists wait; a genre tile browses as today"
   for (const r of ["browse:recentTv", "browse:hdgenre:Drama"]) await assert.rejects(() => plugin.browse(r), (e) => e.code === "unavailable");
   const page = await plugin.browse("browse:genre:28");
   assert.ok(Array.isArray(page.items));
+});
+
+test("a tab still pending: only std's tick; the download/import tick comes once the tab is in", async () => {
+  await boot();
+  let st = await open();
+  assert.ok(st.pending && st.pending.length, "open leaves the tab to load");
+  let tree = await view(st);
+  assert.ok(everyOf(tree).length && everyOf(tree).every((e) => e.event === "tick"), JSON.stringify(everyOf(tree)));
+  st = await settle(st);
+  tree = await view(st);
+  assert.deepEqual(everyOf(tree).map((e) => [e.ms, e.event]), [[1000, "fetchCatalog"]]);
+  st = merge(st, await ev("fetchCatalog", st));
+  assert.deepEqual(everyOf(await view(st)).map((e) => [e.ms, e.event]), [[2500, "importTick"]]);
+  st = merge(st, { state: { pending: ["movies"] } });
+  assert.ok(everyOf(await view(st)).every((e) => e.event === "tick"), JSON.stringify([everyOf(await view(st)), st.pending]));
+  assert.ok(!everyOf(await view(merge(st, { state: { pending: ["meta:x"] } }))).every((e) => e.event === "tick"), "a meta: job does not hold it back");
+});
+
+test("fetchCatalog after setup stashed the catalog: resumes the import without downloading", async () => {
+  let st = await fromStart();
+  await plugin.setupRun(); // downloads and stashes
+  requests = [];
+  const r = await ev("fetchCatalog", st);
+  assert.ok(!requests.some((u) => u.endsWith("catalog.json")), "no second download");
+  assert.equal(r.state.importing, true); assert.equal(r.state.downloading, false);
+});
+
+test("fetchCatalog after setup finished the catalog: ends as importTick does, no download", async () => {
+  let st = await fromStart();
+  for (let i = 0; i < 20; i++) if ((await plugin.setupRun()).done) break;
+  requests = [];
+  st = merge(st, await ev("fetchCatalog", st));
+  assert.ok(!requests.some((u) => u.endsWith("catalog.json")));
+  assert.ok(!st.pre && !st.downloading && !st.importing && !hasPreHome());
 });
