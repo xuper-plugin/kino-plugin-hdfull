@@ -180,7 +180,7 @@ const UPSERT_BATCH = 500;
 const IMPORT_BUDGET_MS = 3000; // per tick: Kino events have their own time limit
 // The converted catalog and the parsed stash, kept across ticks (a recycled runtime just converts once more).
 let memo = null, parsedMemo = null, conversions = 0;
-export const __importStats = () => ({ conversions });
+export const __importStats = () => ({ conversions, held: !!(memo || parsedMemo) });
 function converted(catalog) {
   if (!memo || memo.version !== catalog.version || memo.movies !== catalog.movies || memo.series !== catalog.series) {
     conversions++;
@@ -228,6 +228,7 @@ export async function importCatalog(catalog, opts = {}) {
     sSet(CK.at, String(Date.now()));
     sDel(CK.cursor);
     sDel(CK.impVer);
+    memo = parsedMemo = null; // done: don't keep 700 KB + the items for the runtime's life
     return { done: true, cursor: items.length, total: items.length };
   }
   return { done: false, cursor, total: items.length };
@@ -405,6 +406,7 @@ async function startFullImport(catalog) {
   await kino.catalog.clear();
   sDel(CK.cursor);
   sDel(CK.impVer);
+  parsedMemo = null;
   sSet(CK.assetRaw, JSON.stringify(catalog));
   sSet(CK.importTotal, String(converted(catalog).items.length));
 }
@@ -1265,6 +1267,7 @@ function parseStash(raw) {
 
 /** Stash a downloaded catalog so it is imported batch by batch (shared by the gate and setupRun). Returns the total. */
 function stashDownload(c) {
+  parsedMemo = null;
   sSet(CK.assetRaw, JSON.stringify(c));
   sDel(CK.cursor);
   sDel(CK.impVer);

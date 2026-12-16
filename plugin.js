@@ -1139,7 +1139,7 @@ var IMPORT_BUDGET_MS = 3e3;
 var memo2 = null;
 var parsedMemo = null;
 var conversions = 0;
-var __importStats = () => ({ conversions });
+var __importStats = () => ({ conversions, held: !!(memo2 || parsedMemo) });
 function converted(catalog) {
   if (!memo2 || memo2.version !== catalog.version || memo2.movies !== catalog.movies || memo2.series !== catalog.series) {
     conversions++;
@@ -1184,6 +1184,7 @@ async function importCatalog(catalog, opts = {}) {
     sSet(CK.at, String(Date.now()));
     sDel(CK.cursor);
     sDel(CK.impVer);
+    memo2 = parsedMemo = null;
     return { done: true, cursor: items.length, total: items.length };
   }
   return { done: false, cursor, total: items.length };
@@ -1328,6 +1329,7 @@ async function startFullImport(catalog) {
   await kino.catalog.clear();
   sDel(CK.cursor);
   sDel(CK.impVer);
+  parsedMemo = null;
   sSet(CK.assetRaw, JSON.stringify(catalog));
   sSet(CK.importTotal, String(converted(catalog).items.length));
 }
@@ -2211,6 +2213,7 @@ function parseStash(raw) {
   }
 }
 function stashDownload(c) {
+  parsedMemo = null;
   sSet(CK.assetRaw, JSON.stringify(c));
   sDel(CK.cursor);
   sDel(CK.impVer);

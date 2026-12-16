@@ -39,15 +39,16 @@ test("budgetMs 0 keeps one batch per call", async () => {
   assert.deepEqual([r.done, r.cursor, upserts], [false, 500, 1]);
 });
 
-test("the stash is parsed and converted once per version, not per tick", async () => {
+test("the catalog is converted once per version, not per tick, and released when done", async () => {
   await boot(0);
-  const put = (c) => globalThis.kino.storage.set("catAssetRaw", JSON.stringify(c));
-  put(mk("a", 1200));
-  const route = { name: "main", params: {} };
-  const tick = () => plugin.screenEvent({ name: "importTick", state: {}, route, device: "phone" });
-  await tick(); await tick(); await tick();
+  const a = mk("a", 2600);
+  for (let i = 0; i < 3; i++) await plugin.importCatalog(a, { budgetMs: 0 }); // 3 ticks, one batch each, import in flight
   assert.equal(plugin.__importStats().conversions, 1);
-  put(mk("b", 1200));
-  await tick();
+  assert.equal(plugin.__importStats().held, true);
+  const b = mk("b", 2600); // a new version converts again
+  let r = await plugin.importCatalog(b, { budgetMs: 0 });
   assert.equal(plugin.__importStats().conversions, 2);
+  r = await plugin.importCatalog(b, { budgetMs: 1e9, now });
+  assert.equal(r.done, true);
+  assert.deepEqual(plugin.__importStats(), { conversions: 2, held: false });
 });
