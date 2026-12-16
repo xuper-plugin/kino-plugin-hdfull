@@ -2,16 +2,17 @@
 // languages and the logo of the hero's candidates. The screen is a pure view: loadHome reads it (TMDB + the catalog), keeps it
 // in memory and in kino.storage, readHome gives it back synchronously.
 import {
-  filtered, recent, idsToItems, langsForIds, ensureGenres, genreRailsFor, animeIds, LISTS, HOME_LISTS, ANIME_LISTS,
+  filtered, catRecentIds, idsToItems, langsForIds, ensureGenres, genreRailsFor, animeIds, LISTS, HOME_LISTS, ANIME_LISTS,
 } from "../plugin.js";
 import { preHome } from "../prehome.js";
 import { seenRefs } from "./seen.js";
 
 const KEY = "home2";
 const MAX_AGE_MS = 10 * 60 * 1000;
+const PARTIAL_AGE_MS = 30 * 1000; // a short copy (rate limit) is read again soon
 /** The kept copy's size limit: a value of storageLarge is at most 2 MiB (a text of accents is up to two bytes a character). */
 export const limits = { maxChars: 900000 };
-const RECENT_N = 12, GENRE_ROWS = 6, GENRE_N = 10, TREND_N = 20, FRESH_N = 20, HERO_N = 10;
+const RECENT_N = 12, GENRE_ROWS = 6, GENRE_N = 10, TREND_N = 20, FRESH_N = 20, HERO_N = 5;
 const IMG = "https://image.tmdb.org/t/p/w500";
 const DAY = 24 * 3600 * 1000;
 
@@ -46,12 +47,12 @@ export function homeStale() {
   const d = readHome();
   if (!d) return true;
   if (d.pre) return !!kino.storage.get("catVersion"); // famili's Home stays while the catalog imports
-  return Date.now() - Number(d.at) > MAX_AGE_MS || d.cat !== catKey() || (d.seen || "") !== seenKey() || d.partial === true;
+  return Date.now() - Number(d.at) > MAX_AGE_MS || d.cat !== catKey() || (d.seen || "") !== seenKey() || (d.partial === true && Date.now() - Number(d.at) > PARTIAL_AGE_MS);
 }
 
 const mix = (a, b) => { const o = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (i < a.length) o.push(a[i]); if (i < b.length) o.push(b[i]); } return o; };
 
-/** A TMDB logo URL for a card (the first logo, kept 14 days), or "". */
+/** A TMDB logo URL for a card (the first logo, kept 14 days), "" when it has none, null when the lookup failed. */
 async function logoFor(c) {
   const key = "logo2:" + c.id;
   try { const hit = kino.storage.get(key); if (hit !== null && hit !== undefined) return hit; } catch { /* no cache */ }
@@ -60,37 +61,53 @@ async function logoFor(c) {
     const r = await kino.tmdb(`/${c.kind === "series" ? "tv" : "movie"}/${c.ids.tmdb}/images`, { include_image_language: "es,en,null" });
     const l = (r.logos || []).find((x) => x && x.file_path);
     url = l ? IMG + l.file_path : "";
-  } catch { return ""; }
+  } catch { return null; }
   try { kino.storage.set(key, url, { ttlMs: 14 * DAY }); } catch { /* no cache */ }
   return url;
 }
 
-/** Reads the rows from TMDB and the catalog, keeps them and returns them. Throws when TMDB's lists fail (the screen offers a retry). */
+/**
+ * Reads the rows from TMDB and the catalog, keeps them and returns them. Throws when the trending lists fail (the screen offers a
+ * retry). Kino lets ~20 TMDB calls through per 10 s, so it loads in priority order (seen, Tendencias, hero logos, recent, popular,
+ * anime, genres), takes the cards the previous copy already has, and marks the copy `partial` when something came back short.
+ */
 export async function loadHome() {
   await ensureGenres().catch(() => {});
+  const prev = readHome();
+  const known = new Map(prev ? [...prev.rows.flatMap((r) => r.items || []), ...prev.fresh].map((c) => [c.ref, c]) : []);
+  let partial = false;
+  /** The cards of [refs] in order: the known ones are not asked for again; a title that did not come marks the copy partial. */
+  const cardsFor = async (refs, tv) => {
+    const miss = refs.filter((r) => !known.has(r));
+    const got = new Map((miss.length ? await idsToItems(miss, tv).catch(() => []) : []).map((c) => [c.ref, c]));
+    const out = refs.map((r) => known.get(r) || got.get(r)).filter(Boolean);
+    if (out.length < refs.length) partial = true;
+    return out;
+  };
+  const soft = (p) => p.catch(() => { partial = true; return []; });
   const list = (id) => filtered(LISTS[id].path, {}, 1, !!LISTS[id].tv, 1).then((r) => r.items);
-  // The lists the home cannot do without come first and reject; the rest is best effort (an empty row is left out).
-  const [tm, ts, pm, ps] = await Promise.all(HOME_LISTS.map(list));
-  const soft = (p) => p.catch(() => []);
-  const animeKeys = Object.keys(ANIME_LISTS);
-  const [recM, recS, ...an] = await Promise.all([
-    soft(recent(null, RECENT_N, false).then((r) => r.items)), soft(recent(null, RECENT_N, true).then((r) => r.items)),
-    ...animeKeys.map((k) => soft(filtered(ANIME_LISTS[k].path, ANIME_LISTS[k].params(), 1, ANIME_LISTS[k].tv, 1).then((r) => r.items))),
-  ]);
-  const anime = Object.fromEntries(animeKeys.map((k, i) => [k, an[i]]));
-  const genres = await Promise.all(["m", "s"].map((k) => Promise.all(genreRailsFor(k === "s").slice(0, GENRE_ROWS)
-    .map((g) => soft(idsToItems(g.ids.slice(0, GENRE_N), k === "s")).then((items) => ({ k, name: g.name, items }))))));
+
   const refs = seenRefs();
-  const seenItems = new Map();
-  for (const tv of [false, true]) {
-    for (const c of await soft(idsToItems(refs.filter((r) => r[0] === (tv ? "s" : "m")), tv))) seenItems.set(c.ref, c);
-  }
+  const seenCards = new Map();
+  for (const tv of [false, true]) for (const c of await cardsFor(refs.filter((r) => r[0] === (tv ? "s" : "m")), tv)) seenCards.set(c.ref, c);
+  const [tm, ts] = await Promise.all([list("trending"), list("trendingTv")]); // fatal
+  const home1 = mix(tm, ts).slice(0, TREND_N);
+  const logo = {};
+  for (const c of home1.slice(0, HERO_N)) { const u = await logoFor(c); if (u === null) partial = true; else if (u) logo[c.id] = u; }
+  const recM = await cardsFor(catRecentIds("movies").slice(0, RECENT_N), false);
+  const recS = await cardsFor(catRecentIds("series").slice(0, RECENT_N), true);
+  const [pm, ps] = await Promise.all([soft(list("popular")), soft(list("popularTv"))]);
+  const animeKeys = Object.keys(ANIME_LISTS);
+  const an = await Promise.all(animeKeys.map((k) => soft(filtered(ANIME_LISTS[k].path, ANIME_LISTS[k].params(), 1, ANIME_LISTS[k].tv, 1).then((r) => r.items))));
+  const anime = Object.fromEntries(animeKeys.map((k, i) => [k, an[i]]));
+  const genres = [];
+  for (const k of ["m", "s"]) for (const g of genreRailsFor(k === "s").slice(0, GENRE_ROWS)) genres.push({ k, name: g.name, items: await cardsFor(g.ids.slice(0, GENRE_N), k === "s") });
 
   const T = (id, title, titleEn, ref, items) => ({ id, title, titleEn, ...(ref ? { ref } : {}), items });
   const hdAnime = animeIds().length ? "browse:hdgenre:" + encodeURIComponent("Anime") : "browse:anime";
   const rows = [
-    T("seen", "Seguir viendo", "Continue watching", null, refs.map((r) => seenItems.get(r)).filter(Boolean)),
-    T("home.1", "Tendencias", "Trending", "browse:trending", mix(tm, ts).slice(0, TREND_N)),
+    T("seen", "Seguir viendo", "Continue watching", null, refs.map((r) => seenCards.get(r)).filter(Boolean)),
+    T("home.1", "Tendencias", "Trending", "browse:trending", home1),
     T("recent", "Recién agregadas a HDFull", "Recently added to HDFull", "browse:recent", recM),
     T("recentTv", "Series recién agregadas", "Recently added series", "browse:recentTv", recS),
     T("pop.m", "Populares", "Popular", "browse:popular", pm),
@@ -100,7 +117,7 @@ export async function loadHome() {
     T("cat.1.movies", "Películas de anime", "Anime movies", "browse:animeMovies", anime.animeMovies),
     T("home.2", "Películas en tendencia", "Trending movies", "browse:trending", tm),
     T("home.3", "Series en tendencia", "Trending series", "browse:trendingTv", ts),
-    ...genres.flat().map((g) => T(`sec.${g.k}.genre.${g.name}`, g.name, g.name, "browse:hdgenre:" + encodeURIComponent(g.name), g.items)),
+    ...genres.map((g) => T(`sec.${g.k}.genre.${g.name}`, g.name, g.name, "browse:hdgenre:" + encodeURIComponent(g.name), g.items)),
   ].filter((r) => r.items.length);
   if (!rows.length) throw kino.error("unavailable", "the home has no rows");
 
@@ -122,13 +139,8 @@ export async function loadHome() {
     const langs = await langsForIds(refList.slice(i, i + 200)).catch(() => ({}));
     for (const [ref, set] of Object.entries(langs)) if (set.size) lang[byRef.get(ref).id] = [...set].join("");
   }
-  // logo: the hero's candidates only (the first of Tendencias, then the newest)
-  const heroes = [...new Map([...(rows.find((r) => r.id === "home.1") || { items: [] }).items, ...fresh].map((c) => [c.id, c])).values()].slice(0, HERO_N);
-  const logo = {};
-  for (const c of heroes) { const u = await logoFor(c); if (u) logo[c.id] = u; }
-
   /** @type {HomeData} */
-  const data = { at: Date.now(), seen: seenKey(), cat: catKey(), rows, fresh, genre, lang, logo };
+  const data = { at: Date.now(), seen: seenKey(), cat: catKey(), ...(partial ? { partial: true } : {}), rows, fresh, genre, lang, logo };
   keep(data);
   return data;
 }

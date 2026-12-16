@@ -21,11 +21,15 @@ const fetchImpl = async (url) => {
 };
 const item = (id, tv) => ({ id, ...(tv ? { name: "S" + id, first_air_date: "2024-01-01" } : { title: "M" + id, release_date: "2024-01-01" }), poster_path: "/p" + id + ".jpg", backdrop_path: "/b.jpg" });
 const list = (tv) => ({ results: ids.map((id) => item(id, tv)), total_pages: 1 });
+// calls: every TMDB answer; images: logo lookups; failAfter: answers after this many calls fail (the rate limit)
+const ctl = { calls: 0, images: 0, failAfter: Infinity };
 const tmdbFixture = new Proxy({}, {
   getOwnPropertyDescriptor: () => ({ value: 1, enumerable: true, configurable: true }),
   has: () => true,
   get: (_, p) => {
     p = String(p);
+    if (++ctl.calls > ctl.failAfter) throw new Error("rate_limited");
+    if (/\/images/.test(p)) ctl.images++;
     if (/^\/(movie|tv)\/\d+\/images/.test(p)) return { logos: [{ file_path: "/logo.png" }, { file_path: "/other.png" }] };
     if (/^\/(movie|tv)\/\d+/.test(p)) return item(Number(/\d+/.exec(p)[0]), p.startsWith("/tv"));
     if (p.startsWith("/discover")) return { results: [5, 6].map((id) => item(id, p.includes("/tv"))), total_pages: 1 }; // anime: m5/m6, s5/s6
@@ -40,6 +44,7 @@ async function boot(over = {}) {
   const home = await import("../src/data/home.js");
   const seen = await import("../src/data/seen.js");
   home.resetHome();
+  Object.assign(ctl, { calls: 0, images: 0, failAfter: Infinity });
   for (let i = 0; i < 100; i++) if ((await plugin.setupRun()).done) break;
   return { plugin, home, seen };
 }
@@ -47,11 +52,9 @@ async function boot(over = {}) {
 test("loadHome builds the rows from a catalog + TMDB fixture", async () => {
   const { home } = await boot();
   const d = await home.loadHome();
-  const rows = d.rows.map((r) => [r.id, r.title]);
-  assert.deepEqual(rows.slice(0, 9), [
-    ["home.1", "Tendencias"], ["recent", "Recién agregadas a HDFull"], ["recentTv", "Series recién agregadas"], ["pop.m", "Populares"], ["pop.s", "Series populares"],
-    ["cat.1.airing", "Anime en emisión"], ["cat.1.top", "Anime"], ["cat.1.movies", "Películas de anime"], ["home.2", "Películas en tendencia"]]);
-  assert.deepEqual(d.rows.slice(9).map((r) => r.id), ["home.3", "sec.m.genre.Drama", "sec.s.genre.Drama", "sec.m.genre.Anime", "sec.s.genre.Anime"].filter((id) => d.rows.some((r) => r.id === id)));
+  assert.deepEqual(d.rows.map((r) => r.id), ["home.1", "recent", "recentTv", "pop.m", "pop.s", "cat.1.airing", "cat.1.top", "cat.1.movies", "home.2", "home.3",
+    "sec.m.genre.Drama", "sec.s.genre.Drama", "sec.m.genre.Anime", "sec.s.genre.Anime"].filter((id) => d.rows.some((r) => r.id === id)));
+  assert.deepEqual(d.rows.slice(0, 5).map((r) => r.title), ["Tendencias", "Recién agregadas a HDFull", "Series recién agregadas", "Populares", "Series populares"]);
   assert.ok(d.rows.some((r) => r.id === "sec.m.genre.Drama") && d.rows.some((r) => r.id === "sec.s.genre.Drama"));
   assert.ok(d.rows[0].items.length <= 20 && d.rows[0].items.length > 0);
   assert.ok(d.fresh.length > 0 && d.fresh.length <= 20);
@@ -80,11 +83,12 @@ test("lang letters come from catalog codes", async () => {
   assert.equal(d.lang.s1, "L");
 });
 
-test("logos only for <= 10 hero candidates", async () => {
+test("logos: never more than 5 lookups, only for hero candidates", async () => {
   const { home } = await boot();
   const d = await home.loadHome();
   const n = Object.keys(d.logo).length;
-  assert.ok(n > 0 && n <= 10, "logos: " + n);
+  assert.ok(n > 0 && n <= 5, "logos: " + n);
+  assert.ok(ctl.images <= 5, "logo lookups: " + ctl.images);
   assert.ok(Object.values(d.logo).every((u) => u === "https://image.tmdb.org/t/p/w500/logo.png"));
 });
 
@@ -128,4 +132,51 @@ test("famili's pre HomeData is read while there is no data of its own, and goes 
   assert.equal(home.homeStale(), false);
   kino.storage.set("catVersion", "t1");
   assert.equal(home.homeStale(), true);
+});
+
+test("loadHome loads seen and home.1 before genres (a tmdb fixture that fails after N calls still yields seen + home.1 + hero logos)", async () => {
+  const { home, seen } = await boot();
+  seen.noteSeen("m:3"); seen.noteSeen("s:4");
+  ctl.failAfter = 2 + 2 + 5; // seen titles, the two trending lists, five logos
+  const d = await home.loadHome();
+  assert.deepEqual(d.rows.slice(0, 2).map((r) => r.id), ["seen", "home.1"]);
+  assert.equal(d.rows[0].items.length, 2);
+  assert.equal(Object.keys(d.logo).length, 5);
+  // only the titles the seen row had already cached come through the genre rows: the limit cut the rest
+  assert.ok(d.rows.filter((r) => r.id.startsWith("sec.")).every((r) => r.items.length <= 1));
+  assert.equal(d.partial, true);
+});
+
+test("a rate-limited load is kept partial and stale after 30 s", async () => {
+  const { home } = await boot();
+  ctl.failAfter = 9;
+  const d = await home.loadHome();
+  assert.equal(d.partial, true);
+  assert.equal(home.homeStale(), false);
+  const now = Date.now;
+  Date.now = () => now() + 31000;
+  try { assert.equal(home.homeStale(), true); } finally { Date.now = now; }
+  ctl.failAfter = Infinity;
+  const full = await home.loadHome();
+  assert.ok(!full.partial);
+  assert.equal(home.homeStale(), false);
+});
+
+test("a second load reuses cards of the previous copy (no TMDB call for known refs)", async () => {
+  const { home, seen } = await boot();
+  seen.noteSeen("m:3");
+  await home.loadHome();
+  ctl.calls = 0;
+  const d = await home.loadHome();
+  assert.equal(ctl.calls, 0);
+  assert.equal(d.rows[0].id, "seen");
+});
+
+test("seen capped at 40 inside loadHome", async () => {
+  const { home, seen } = await boot();
+  for (let i = 1; i <= 60; i++) seen.noteSeen("m:" + (i % N + 1));
+  const d = await home.loadHome();
+  assert.ok(d.rows[0].items.length <= 14); // only 14 titles exist: duplicates collapse
+  for (let i = 100; i < 160; i++) seen.noteSeen("m:" + i);
+  assert.equal(seen.seenRefs().length, 40);
 });
