@@ -3,6 +3,7 @@
 import { makeStandardScreen } from "./std/index.js";
 import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
+import { fetchPreHome, preRows, hasPreHome, dropPreHome, importingCard } from "./prehome.js";
 // HDFull (personal, local): movies and series that HDFull hosts on captcha-free servers (vidmoly, streamtape, mixdrop, vidoza, gamovideo).
 // Copies on captcha servers (powvideo, streamplay, waaw) are never listed: a title or episode with only those is left out.
 //
@@ -38,6 +39,8 @@ const T = {
     noStreams: "Este título no tiene una copia que cargue ahora.",
     needResolver: "Para reproducir, abre HDFull desde el menú e instala el motor de reproducción que te pedirá.",
     notFound: "No encontramos ese título.",
+    stillDownloading: "El catálogo todavía se está descargando. Inténtalo en unos minutos.",
+    searchWait: (n) => `Espera a que termine de importarse el catálogo (${n} %). La búsqueda se activa al terminar.`,
     tmdbDown: "No se pudo consultar el catálogo. Revisa tu conexión e inténtalo de nuevo.",
     lang: { E: "Castellano", L: "Latino", S: "Subtitulado", O: "Original" },
     status: (m, s, e) => `${m} películas, ${s} series (${e} episodios)`,
@@ -64,6 +67,8 @@ const T = {
     noStreams: "This title has no copy that loads right now.",
     needResolver: "To play, open HDFull from the menu and install the playback engine it asks for.",
     notFound: "We could not find that title.",
+    stillDownloading: "The catalog is still downloading. Try again in a few minutes.",
+    searchWait: (n) => `Wait for the catalog to finish importing (${n} %). Search turns on when it finishes.`,
     tmdbDown: "Could not load the catalog. Check your connection and try again.",
     lang: { E: "Spanish (Spain)", L: "Latin American Spanish", S: "Subtitled", O: "Original" },
     status: (m, s, e) => `${m} movies, ${s} series (${e} episodes)`,
@@ -172,6 +177,15 @@ const sGet = (k) => { try { return kino.storage.get(k); } catch { return null; }
 const sSet = (k, v) => { try { kino.storage.set(k, v); } catch { /* storage full */ } };
 const sDel = (k) => { try { kino.storage.remove(k); } catch { /* ignore */ } };
 const UPSERT_BATCH = 500;
+
+/** An import is in flight (its stash is there), or the catalog is empty while famili's Home is kept (the download is on its way). */
+async function importing() {
+  if (sGet(CK.assetRaw)) return true;
+  if (!hasPreHome()) return false;
+  try { return (await kino.catalog.count()) === 0; } catch { return false; }
+}
+/** Thrown by what needs the catalog while it is still coming in. */
+const stillDownloading = () => kino.error("unavailable", "catalog importing", { userMessage: t("stillDownloading") });
 
 /**
  * Import `catalog` into kino.catalog, one batch of `batch` items per call, advancing a persisted
@@ -734,6 +748,7 @@ export async function section() {
 }
 
 export async function browse(ref, cursor) {
+  if (await importing()) throw stillDownloading();
   const parts = String(ref).split(":");
   if (parts[1] === "recent") return recent(cursor, PAGE, false);
   if (parts[1] === "recentTv") return recent(cursor, PAGE, true);
@@ -796,7 +811,7 @@ export async function categories() {
 
 export async function search(query) {
   const q = (typeof query === "string" ? query : (query && query.q) || "").trim();
-  if (!q) return [];
+  if (!q || (await importing())) return [];
   const y = query && typeof query === "object" && query.year ? query.year : undefined;
   const asks = [
     ...[1, 2, 3].map((page) => [false, tmdb("/search/movie", { query: q, include_adult: false, page, ...(y ? { year: y } : {}) })]),
@@ -871,7 +886,7 @@ export async function episodes(ref) {
   const id = parseShowRef(ref);
   if (!id) throw kino.error("not_found", "not a series ref", { userMessage: t("notFound") });
   const have = await episodesOf(id); // [{ s, e, codes }]
-  if (!have.length) throw kino.error("not_found", "series not in index: " + id, { userMessage: t("notFound") });
+  if (!have.length) { if (await importing()) throw stillDownloading(); throw kino.error("not_found", "series not in index: " + id, { userMessage: t("notFound") }); }
   const seasons = [...new Set(have.map((x) => x.s))].sort((a, b) => a - b);
 
   /** @type {any} */
@@ -1016,7 +1031,7 @@ export async function resolve(ref) {
   }
   const codesStr = await catCodesFor(s);
   const codes = codesStr ? codesStr.split(",") : [];
-  if (!codes.length) throw kino.error("not_found", "not in index: " + s, { userMessage: t("notFound") });
+  if (!codes.length) { if (await importing()) throw stillDownloading(); throw kino.error("not_found", "not in index: " + s, { userMessage: t("notFound") }); }
   const list = ranked(liveCodes(codes));
   for (let i = 0; i < Math.min(list.length, 4); i++) {
     let stream;
@@ -1107,7 +1122,19 @@ const standard = () => (std ??= makeStandardScreen({
     { id: "movies", label: "Películas", labelEn: "Movies" },
     { id: "series", label: "Series", labelEn: "Series" },
   ],
-  loadTab: async (tab) => ({ rows: await loadRows(tab === "series" ? "series" : "movies") }),
+  // While the catalog imports, famili's Home (kept copy) stands in for the rows the empty catalog cannot give yet.
+  loadTab: async (tab) => {
+    const which = tab === "series" ? "series" : "movies";
+    const rows = hasPreHome() && (await importing()) ? preRows(which) : null;
+    return { rows: rows || (await loadRows(which)) };
+  },
+  topNodes: (c) => {
+    const st = (c && c.state) || {};
+    if (!st.pre) return [];
+    const phase = st.empty ? "failed" : st.downloading ? "downloading" : "importing";
+    return importingCard({ phase, done: Number(st.cursor) || 0, total: Number(st.total) || 0 });
+  },
+  searchBlocked: (c) => !!(c && c.state && c.state.pre),
 }));
 
 export async function screen(arg) {
@@ -1117,6 +1144,11 @@ export async function screen(arg) {
   const settings = c.route && c.route.name === "settings";
   // The catalog gate, once the resolver is there: the catalog has to be downloaded before anything can be listed.
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
+    if (state.pre) { // famili's Home under the progress card while the catalog comes in; its own timer drives the download/import
+      const tree = await standard().screen(c);
+      const tick = state.empty ? [] : [{ ms: 1000, event: state.downloading ? "fetchCatalog" : "importTick" }];
+      return { ...tree, every: [].concat(tree.every || [], tick) };
+    }
     if (state.downloading) return gateView({ ...state, phase: "downloading" }, device);
     if (state.importing) return gateView({ ...state, phase: "importing" }, device);
     // The `open` event has not answered yet: the standard bar and its skeletons (or the tab kept from the last opening).
@@ -1139,11 +1171,16 @@ export async function screenEvent(ev) {
       // The reserved first event: load everything here (network/catalog allowed), hand it back in state.
       case "open": {
         if (sGet(CK.assetRaw)) { // an import was in flight: resume it (the gate ticks importTick)
-          return { state: { ready: true, importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 } };
+          const resume = { importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 };
+          return hasPreHome() ? ready(ev, { ...resume, pre: true }) : { state: { ready: true, ...resume } };
         }
         // Fresh install: auto-start the download so opening the plugin populates it (no manual tap).
         // If the fetch fails, fetchCatalog flips to the "Descargar catálogo" button to retry.
-        if ((await kino.catalog.count()) === 0) return { state: { ready: true, downloading: true } };
+        if ((await kino.catalog.count()) === 0) {
+          // famili's Home first, so the person has something to look at while the catalog downloads.
+          return (await fetchPreHome()) ? ready(ev, { downloading: true, pre: true }) : { state: { ready: true, downloading: true } };
+        }
+        if (hasPreHome()) { dropPreHome(); standard().invalidate(); } // the catalog came in some other way (setup): its own rows
         await applyPending();
         await ensureFresh();
         // A refresh can start a full re-import (the catalog cleared, the import stashed): the import gate, not an empty list.
@@ -1162,16 +1199,23 @@ export async function screenEvent(ev) {
       }
       case "importTick": {
         const raw = sGet(CK.assetRaw);
-        if (!raw) return ready(ev, { importing: false });
+        if (!raw) return ready(ev, { importing: false, pre: false });
         const stash = parseStash(raw);
         // A corrupt or truncated stash: dropped, and the gate downloads the catalog again.
         if (!stash) return { state: { importing: false, ready: true, downloading: true } };
         const r = await importCatalog(stash, { batch: UPSERT_BATCH });
         if (r.done) {
           sDel(CK.assetRaw); sDel(CK.importTotal);
-          return ready(ev, { importing: false, cursor: r.total, total: r.total });
+          dropPreHome(); standard().invalidate(); // own rows from now on
+          return ready(ev, { importing: false, pre: false, cursor: r.total, total: r.total });
         }
         return { state: { cursor: r.cursor, total: r.total } };
+      }
+      case "searchWait": {
+        const st = (ev && ev.state) || {};
+        const total = Number(st.total) || 0;
+        const n = total ? Math.min(99, Math.floor(((Number(st.cursor) || 0) / total) * 100)) : 0;
+        return { toast: { text: T.es.searchWait(n), textEn: T.en.searchWait(n), role: "info" } };
       }
       case "close_screen":
         return { close: true };
