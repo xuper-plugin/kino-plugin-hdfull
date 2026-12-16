@@ -48,6 +48,7 @@ test("first open shows the welcome, not the gate or the Home", async () => {
   for (const k of ["pwTitle", "pwEnter", "pwKofi", "pwCafecito"]) assert.ok(phone.includes(k), k);
   const tv = await view(r.state, "tv");
   assert.ok(keys(tv).includes("pwQr") && keys(tv).includes("pwQr2"));
+  for (const k of ["pwQr", "pwQr2"]) assert.equal(nodes(tv).find((x) => x.key === k).size, "medium", k);
   assert.equal(nodes(tv).find((x) => x.key === "pwEnter").autofocus, true);
   assert.ok(!keys(tv).includes("searchButton"));
 });
