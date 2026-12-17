@@ -505,7 +505,7 @@ function notePlayed(slot) {
 const IMG = "https://image.tmdb.org/t/p/";
 const img = (size, p) => (p ? IMG + size + p : undefined);
 const lang = () => (isEs() ? "es-MX" : "en-US");
-const year = (d) => (typeof d === "string" && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : undefined);
+const year = (d) => (typeof d === "string" && /^\d{4}/.test(d) ? d.slice(0, 4) : undefined);
 
 async function tmdb(path, params = {}) {
   try {

@@ -725,3 +725,10 @@ test("invalidate drops the kept tabs: the next open loads them again", async () 
   await s.screenEvent({ name: "tick", state: r.state, device: "phone" });
   assert.equal(calls, 2);
 });
+
+test("cardOf keeps tmdb and imdb ids and a string year", async () => {
+  const { cardOf } = await import("../src/std/model.js");
+  const c = cardOf({ id: "m1", ref: "m:1", title: "T", kind: "movie", year: "2026", ids: { tmdb: 5, imdb: "tt1234567" } });
+  assert.deepEqual(c.ids, { tmdb: 5, imdb: "tt1234567" });
+  assert.equal(c.year, "2026");
+});

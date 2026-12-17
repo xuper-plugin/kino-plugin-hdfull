@@ -13,7 +13,7 @@ function cardOf(item) {
   if (item.badges) out.badges = item.badges;
   if (item.rating !== void 0) out.rating = item.rating;
   if (item.year !== void 0) out.year = item.year;
-  if (item.ids && item.ids.tmdb) out.ids = { tmdb: item.ids.tmdb };
+  if (item.ids && (item.ids.tmdb || item.ids.imdb)) out.ids = { ...item.ids.tmdb ? { tmdb: item.ids.tmdb } : {}, ...item.ids.imdb ? { imdb: item.ids.imdb } : {} };
   if (item.lang) out.lang = item.lang;
   if (item.adult === true) out.adult = true;
   return out;
@@ -2289,7 +2289,7 @@ function notePlayed(slot) {
 var IMG2 = "https://image.tmdb.org/t/p/";
 var img = (size, p) => p ? IMG2 + size + p : void 0;
 var lang = () => isEs2() ? "es-MX" : "en-US";
-var year = (d) => typeof d === "string" && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : void 0;
+var year = (d) => typeof d === "string" && /^\d{4}/.test(d) ? d.slice(0, 4) : void 0;
 async function tmdb(path, params = {}) {
   try {
     return await kino.tmdb(path, { language: lang(), ...params });
