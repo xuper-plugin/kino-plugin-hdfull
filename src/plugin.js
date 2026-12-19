@@ -1,6 +1,7 @@
 // @ts-check
 /// <reference path="../kino.d.ts" />
 import { makeStandardScreen } from "./std/index.js";
+import { tgOpen, tgPlainHome, tgDecorate, tgHandle } from "./std/telegram.js";
 import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { isSupporter, enter, paywallView, KOFI, CAFECITO } from "./paywall.js";
@@ -1137,7 +1138,7 @@ function gateView(state, device) {
 // HDFull delegates every hoster to kino-resolver (resolve() refuses while it is missing): std draws the install gate until it is
 // installed, and Settings. It has no tabs of its own: every catalog screen is a section of src/ui.
 let std = null;
-const standard = () => (std ??= makeStandardScreen({ kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true }));
+const standard = () => (std ??= makeStandardScreen({ pluginId: "hdfull-local", kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true }));
 
 const pctOf = (st) => { const t = Number(st.total) || 0; return t ? Math.min(99, Math.floor(((Number(st.cursor) || 0) / t) * 100)) : 0; };
 /** HDFull's import flags as the UI's banner reads them: importing (percent, titles), updating (a download, no percent), the failed download, and search waiting. */
@@ -1163,7 +1164,9 @@ export async function screen(arg) {
   // imports, or after a failed read: its Retry banner is there)
   const stale = data && !state.homeLoad && !state.homeFailed && !loading && homeStale();
   const ctx = { ...c, state: bannerState(stale ? { ...state, homeLoad: true } : state) };
-  const tree = section === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section);
+  const drawn = section === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section);
+  // Telegram (owner's switch, std/telegram.js): the floating button and the welcome pop-up on the home section only
+  const tree = section === "home" ? tgDecorate(drawn, c) : drawn;
   const every = [].concat(tree.every || []);
   // The catalog's own timer (fetchCatalog / importTick), but not while a home load is due: the home timer goes first.
   if (loading && !every.some((e) => isHomeTick(e.event))) {
@@ -1214,13 +1217,16 @@ export async function screenEvent(ev) {
         return { go: { url: { href: name === "pwKofi" ? KOFI : CAFECITO, title: "HDFull" } } };
       case "pwEnter": // famili's Home was fetched by the welcome's open (cached): entering is instant, else the open path fetches it
         if (!isSupporter()) enter();
-        return screenEvent({ ...ev, name: "open" });
+        return screenEvent({ ...ev, name: "open", tgAfterPaywall: true }); // the Telegram welcome waits for a later opening
+      case "tgJoin": // the Telegram welcome's picture or Join
+        return tgHandle(ev, kino);
       case "open": {
         if (!isSupporter()) { // the welcome: famili's Home downloads behind it (8 s cap), so Ingresar enters at once
           if (!sGet(CK.assetRaw) && (await kino.catalog.count()) === 0) await fetchPreHome();
           return { state: { ready: true }, focus: "pwEnter" }; // the TV opens on Ingresar, not on the Close
         }
         cutover();
+        const opened = await (async () => {
         if (sGet(CK.assetRaw)) // an import was in flight: resume it (its tick is importTick)
           return ready({ importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 });
         // Fresh install: auto-start the download so opening the plugin populates it (no manual tap), behind famili's Home.
@@ -1235,6 +1241,10 @@ export async function screenEvent(ev) {
         // A refresh can start a full re-import (the catalog cleared, the import stashed): the import banner, not an empty list.
         if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
         return ready();
+        })();
+        // The owner's Telegram switch (the home's floating button). The welcome is drawn in place of the home (tgDecorate) and marked seen only
+        // on a tap, so it may come on any plain opening once the paywall is passed, never in the one that just passed it.
+        return tgOpen(opened, ev, { id: "hdfull-local", kino, allowWelcome: !ev.tgAfterPaywall && tgPlainHome(ev) });
       }
       case HOME_TICK:
         try { await loadHome(); await dropPreOnceOwn(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {

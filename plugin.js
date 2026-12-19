@@ -419,6 +419,199 @@ function makeMetaCache({ kino: kino2, titleOf: titleOf2 = (c) => c.title, typeOf
   return { known, asked, dress, fill: fill2, usable, tmdbPictures };
 }
 
+// src/std/telegram.js
+var CONFIG_URL = "https://raw.githubusercontent.com/xuper-plugin/kino-assets/main/config.json";
+var TG_URL = "https://t.me/Kinoapptv";
+var IMG_TV = "https://raw.githubusercontent.com/xuper-plugin/kino-assets/main/telegram/welcome-tv.jpg";
+var IMG_PHONE = "https://raw.githubusercontent.com/xuper-plugin/kino-assets/main/telegram/welcome-phone.jpg";
+var KEY2 = "tgSeen";
+var CFG_KEY = "tgConfig";
+var CFG_TTL_MS = 5 * 60 * 1e3;
+var CFG_TIMEOUT_MS = 8e3;
+var CFG_RETRY_MS = 60 * 1e3;
+var host = (k) => k || globalThis.kino;
+var isHttps = (s) => typeof s === "string" && s.length <= 2048 && /^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(s);
+var isTgUrl = (s) => isHttps(s) && (s.startsWith("https://t.me/") || s.startsWith("https://telegram.me/"));
+function tgParse(t2) {
+  if (!t2 || typeof t2 !== "object" || Array.isArray(t2)) return null;
+  if (!isTgUrl(t2.url) || !isHttps(t2.imageTv) || !isHttps(t2.imagePhone)) return null;
+  if (!Number.isInteger(t2.welcomeVersion) || t2.welcomeVersion < 1) return null;
+  const exclude = t2.exclude === void 0 ? [] : t2.exclude;
+  if (!Array.isArray(exclude) || !exclude.every((x) => typeof x === "string")) return null;
+  return {
+    enabled: t2.enabled === true,
+    welcome: t2.welcome === true,
+    button: t2.button === true,
+    welcomeVersion: t2.welcomeVersion,
+    url: t2.url,
+    imageTv: t2.imageTv,
+    imagePhone: t2.imagePhone,
+    exclude
+  };
+}
+var readCache = (k) => {
+  try {
+    const o = JSON.parse(host(k).storage.get(CFG_KEY) || "null");
+    return o && typeof o === "object" && Number.isFinite(o.at) ? o : null;
+  } catch (_) {
+    return null;
+  }
+};
+async function tgLoad(k) {
+  const now = Date.now();
+  const kept = readCache(k);
+  if (kept && kept.cfg && now - kept.at >= 0 && now - kept.at < CFG_TTL_MS) return tgParse(kept.cfg);
+  if (kept && Number.isFinite(kept.failAt) && now - kept.failAt >= 0 && now - kept.failAt < CFG_RETRY_MS) return kept.cfg ? tgParse(kept.cfg) : null;
+  try {
+    const r = await host(k).fetch(CONFIG_URL, { timeoutMs: CFG_TIMEOUT_MS });
+    if (!r || !r.ok) throw new Error("config " + (r && r.status));
+    let o = null;
+    try {
+      o = JSON.parse(await r.text());
+    } catch (_) {
+      o = null;
+    }
+    const cfg2 = tgParse(o && o.telegram);
+    try {
+      host(k).storage.set(CFG_KEY, JSON.stringify({ at: now, cfg: cfg2 }));
+    } catch (_) {
+    }
+    return cfg2;
+  } catch (_) {
+    const cfg2 = kept && kept.cfg ? tgParse(kept.cfg) : null;
+    try {
+      host(k).storage.set(CFG_KEY, JSON.stringify({ at: kept && kept.cfg ? kept.at : 0, cfg: cfg2, failAt: now }));
+    } catch (_2) {
+    }
+    return cfg2;
+  }
+}
+function tgShouldWelcome(cfg2, k) {
+  if (!cfg2) return false;
+  try {
+    const o = JSON.parse(host(k).storage.get(KEY2) || "null");
+    const v = o && Number.isInteger(o.v) ? o.v : o ? 0 : -1;
+    return v < cfg2.welcomeVersion;
+  } catch (_) {
+    return false;
+  }
+}
+function tgMarkWelcomed(v, k) {
+  try {
+    host(k).storage.set(KEY2, JSON.stringify({ at: Date.now(), v }));
+  } catch (_) {
+  }
+}
+function tgPlainHome(ev) {
+  const r = ev && ev.route;
+  return !r || (r.name == null || r.name === "main") && !(r.args && typeof r.args === "object" && Object.keys(r.args).length);
+}
+async function tgOpen(answer, ev, { id, allowWelcome = true, kino: k } = {}) {
+  const base = answer && typeof answer === "object" ? answer : {};
+  let tg = null;
+  try {
+    const cfg2 = typeof id === "string" && id ? await tgLoad(k) : null;
+    if (cfg2 && cfg2.enabled && !cfg2.exclude.includes(id)) {
+      const welcome = !!allowWelcome && cfg2.welcome && tgShouldWelcome(cfg2, k);
+      const tv = !!ev && ev.device === "tv";
+      tg = { fab: cfg2.button, welcome, url: cfg2.url, img: tv ? cfg2.imageTv : cfg2.imagePhone };
+    }
+  } catch (_) {
+    tg = null;
+  }
+  return { ...base, state: { ...base.state || {}, tg } };
+}
+var tgOf = (ctx) => {
+  const t2 = ctx && ctx.state && ctx.state.tg;
+  return t2 && typeof t2 === "object" && isTgUrl(t2.url) && isHttps(t2.img) ? t2 : null;
+};
+var LINK_TITLE = { es: "Vas a salir al grupo de Telegram oficial de Kino", en: "You will go to Kino's official Telegram group" };
+var goUrl = (url, lang2) => ({ go: { url: { href: url, title: lang2 === "en" ? LINK_TITLE.en : LINK_TITLE.es } } });
+var JOIN = { event: "tgJoin", arg: "join" };
+var CLOSE = { event: "tgJoin", arg: "close" };
+function tgWelcomeView(ctx) {
+  const tv = !!ctx && ctx.device === "tv";
+  const t2 = tgOf(ctx);
+  const image = {
+    type: "Image",
+    key: "tgWelcomeImage",
+    url: t2 ? t2.img : tv ? IMG_TV : IMG_PHONE,
+    aspect: tv ? "16:9" : "3:4",
+    fit: "contain",
+    alt: "\xDAnete a Kino en Telegram",
+    altEn: "Join Kino on Telegram"
+  };
+  const picture = tv ? { ...image, maxWidth: 560 } : { type: "Card", key: "tgWelcomeCard", flush: true, maxWidth: 400, onTap: JOIN, children: [image] };
+  const close = {
+    type: tv ? "ElevatedButton" : "Button",
+    ...tv ? {} : { variant: "secondary" },
+    key: "tgClose",
+    icon: "arrow_forward",
+    labelText: "Continuar",
+    labelTextEn: "Continue",
+    onPressed: CLOSE,
+    ...tv ? { autofocus: true } : {}
+  };
+  const corner = {
+    type: "IconButton",
+    key: "tgCloseX",
+    icon: "close",
+    labelText: "Cerrar",
+    labelTextEn: "Close",
+    onPressed: CLOSE,
+    positioned: { top: 8, right: 8 }
+  };
+  const framed = { type: "Stack", key: "tgWelcomeFrame", children: [picture, corner] };
+  const buttons = tv ? [close] : [{ type: "ElevatedButton", key: "tgJoinButton", icon: "send", labelText: "Unirme", labelTextEn: "Join", onPressed: JOIN }, close];
+  return { type: "SingleChildScrollView", key: "tgWelcome", flex: 1, children: [{
+    type: "Column",
+    key: "tgWelcomeColumn",
+    padding: { compact: 16, expanded: 24 },
+    gap: 16,
+    crossAxisAlignment: "center",
+    children: [
+      framed,
+      { type: "Row", key: "tgWelcomeButtons", gap: 12, mainAxisAlignment: "center", children: buttons }
+    ]
+  }] };
+}
+function tgFab(ctx) {
+  const t2 = tgOf(ctx);
+  return { type: "FloatingActionButton", key: "tgFab", icon: "send", labelText: "Telegram", labelTextEn: "Telegram", onPressed: goUrl(t2 ? t2.url : TG_URL, ctx && ctx.lang) };
+}
+function tgHandle(event, k) {
+  const name = event && (event.name != null ? event.name : event.event);
+  if (name !== "tgJoin") return null;
+  const t2 = tgOf(event);
+  if (!t2) return null;
+  const closing = event.arg === "close";
+  if (!closing && !t2.welcome) return goUrl(t2.url, event.lang);
+  const kept = readCache(k);
+  const cfg2 = kept && tgParse(kept.cfg);
+  if (cfg2) tgMarkWelcomed(cfg2.welcomeVersion, k);
+  const state = { state: { tg: { ...t2, welcome: false } } };
+  return closing ? state : { ...goUrl(t2.url, event.lang), ...state };
+}
+function tgDecorate(tree, ctx) {
+  const t2 = tgOf(ctx);
+  if (!t2 || !t2.fab && !t2.welcome || !tree || typeof tree !== "object") return tree;
+  if (t2.welcome) {
+    return {
+      type: "Scaffold",
+      ...tree.type === "Scaffold" && tree.appBar ? { appBar: tree.appBar } : {},
+      ...tree.every ? { every: tree.every } : {},
+      ...tree.lifecycle ? { lifecycle: tree.lifecycle } : {},
+      body: tgWelcomeView(ctx)
+    };
+  }
+  if (tree.type !== "Scaffold") {
+    if (Array.isArray(tree.children) && tree.children.some((n) => n && n.type === "FloatingActionButton")) return tree;
+    const { every, lifecycle, layout, ...inner } = tree;
+    return tgDecorate({ type: "Scaffold", ...every ? { every } : {}, ...lifecycle ? { lifecycle } : {}, ...layout ? { layout } : {}, body: inner }, ctx);
+  }
+  return tree.floatingActionButton ? tree : { ...tree, floatingActionButton: tgFab(ctx) };
+}
+
 // src/std/index.js
 var TAB_KEY = "browseTab";
 var SNAP_PREFIX = "browse1:";
@@ -451,7 +644,7 @@ function snapshotRows(text, tab, now = Date.now()) {
   return o.rows;
 }
 var lastSource = null;
-function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf: titleOf2, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, barSearch = true, backArrow = true, snapshot = null, topNodes = null, searchBlocked = null }) {
+function makeStandardScreen({ pluginId = null, kino: kino2, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf: titleOf2, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, barSearch = true, backArrow = true, snapshot = null, topNodes = null, searchBlocked = null }) {
   const cfg2 = { name, nameEn, logo, logoAspect, imageHeaders, hasSettings: !!hasSettings, barSearch: barSearch !== false, backArrow: backArrow !== false, tabs: Array.isArray(tabs) && tabs.length > 0 ? tabs : DEFAULT_TABS };
   const TAB_IDS = cfg2.tabs.map((t2) => t2.id);
   lastSource = { tabs: cfg2.tabs, loadTab, titleOf: titleOf2, typeOf };
@@ -622,9 +815,9 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
         ownActions: page.actions ? page.actions({ ...c, state: st }) || [] : []
       });
       const every = page.every ? page.every({ ...c, state: st }) : null;
-      return every ? { ...tree, every } : tree;
+      return tgDecorate(every ? { ...tree, every } : tree, c);
     }
-    return browseView(cfg2, {
+    return tgDecorate(browseView(cfg2, {
       tab,
       data,
       recent: meta.dress(recentOf(readKeys(), loaded)),
@@ -634,7 +827,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
       device,
       top: topNodes ? topNodes(c) || [] : [],
       searchWait: !!(searchBlocked && searchBlocked(c))
-    });
+    }), c);
   }
   function cutShort() {
     try {
@@ -666,7 +859,13 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
     return data !== null;
   }
   const events = {
+    // std 1.12.0: the owner's Telegram switch (state.tg: the home's floating button) and its welcome, once per device, only on a
+    // plain opening of the home, never under the resolver gate.
     async open(ev) {
+      const gated = needsResolver && !(ev.installed && ev.installed[RESOLVER_REPO]);
+      return tgOpen(await events.openHome(ev), ev, { id: pluginId, kino: kino2, allowWelcome: tgPlainHome(ev) && !gated });
+    },
+    async openHome(ev) {
       if (page) {
         let patch = {};
         try {
@@ -796,9 +995,10 @@ function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect
   async function screenEvent2(ev) {
     const e = ev || {};
     const name2 = e.name != null ? e.name : e.event;
+    if (name2 === "tgJoin") return tgHandle(e, kino2);
     const own = page && page.events && typeof name2 === "string" && Object.hasOwn(page.events, name2) && !Object.hasOwn(events, name2) ? page.events[name2] : null;
     if (own) return await own({ ...e, state: e.state || {} }) ?? null;
-    const handler = typeof name2 === "string" && name2 !== "openTabs" && Object.hasOwn(events, name2) ? events[name2] : null;
+    const handler = typeof name2 === "string" && name2 !== "openTabs" && name2 !== "openHome" && Object.hasOwn(events, name2) ? events[name2] : null;
     return handler ? await handler({ ...e, state: e.state || {} }) ?? null : null;
   }
   function invalidate() {
@@ -896,14 +1096,14 @@ function paywallView(ctx) {
 // src/prehome.js
 var PRE_URL = "https://github.com/xuper-plugin/kino-plugin-hdfull/releases/download/catalog/home-screen.json.gz";
 var PRE_TIMEOUT_MS = 8e3;
-var KEY2 = "preHome";
+var KEY3 = "preHome";
 var MAX_CHARS = 9e5;
 var memo = null;
 var valid = (d) => !!d && d.v === 2 && !!d.tabs && !!d.tabs.home && Array.isArray(d.tabs.home.rows) && d.tabs.home.rows.length > 0;
 function read() {
   if (memo) return memo;
   try {
-    const s = kino.storage.get(KEY2);
+    const s = kino.storage.get(KEY3);
     const d = s && JSON.parse(s);
     if (valid(d)) {
       d.tabs.home.pre = true;
@@ -925,7 +1125,7 @@ async function fetchPreHome() {
     d.tabs.home.pre = true;
     memo = d;
     try {
-      kino.storage.set(KEY2, text);
+      kino.storage.set(KEY3, text);
     } catch {
     }
     return true;
@@ -940,14 +1140,14 @@ var preHome = () => {
 var hasPreHome = () => !!read();
 function dropInvalidPreHome() {
   if (!read()) try {
-    kino.storage.remove(KEY2);
+    kino.storage.remove(KEY3);
   } catch {
   }
 }
 function dropPreHome() {
   memo = null;
   try {
-    kino.storage.remove(KEY2);
+    kino.storage.remove(KEY3);
   } catch {
   }
 }
@@ -1574,11 +1774,11 @@ function menuView(ctx) {
 }
 
 // src/data/seen.js
-var KEY3 = "seen2";
+var KEY4 = "seen2";
 var SEEN_MAX = 40;
 function seenRefs() {
   try {
-    const l = JSON.parse(kino.storage.get(KEY3) || "[]");
+    const l = JSON.parse(kino.storage.get(KEY4) || "[]");
     return Array.isArray(l) ? l.filter((r) => typeof r === "string").slice(0, SEEN_MAX) : [];
   } catch {
     return [];
@@ -1589,13 +1789,13 @@ function noteSeen(ref) {
   if (!m) return;
   const r = m[1] ? `${m[1]}:${m[2]}` : `s:${m[3]}`;
   try {
-    kino.storage.set(KEY3, JSON.stringify([r, ...seenRefs().filter((x) => x !== r)].slice(0, SEEN_MAX)));
+    kino.storage.set(KEY4, JSON.stringify([r, ...seenRefs().filter((x) => x !== r)].slice(0, SEEN_MAX)));
   } catch {
   }
 }
 
 // src/data/home.js
-var KEY4 = "home2";
+var KEY5 = "home2";
 var MAX_AGE_MS = 10 * 60 * 1e3;
 var PARTIAL_AGE_MS = 30 * 1e3;
 var limits = { maxChars: 9e5 };
@@ -1616,7 +1816,7 @@ var seenKey = () => seenRefs().join(",");
 function readHome() {
   if (memo2) return memo2;
   try {
-    const s = kino.storage.get(KEY4), d = s && JSON.parse(s);
+    const s = kino.storage.get(KEY5), d = s && JSON.parse(s);
     if (d && Array.isArray(d.rows) && Array.isArray(d.fresh)) memo2 = d;
   } catch {
   }
@@ -1742,7 +1942,7 @@ function keep(data) {
     let text = JSON.stringify(data);
     if (text.length > limits.maxChars) text = JSON.stringify(trimmed(data, data.rows.filter((r) => !/^sec[.]/.test(r.id))));
     if (text.length > limits.maxChars) text = JSON.stringify(trimmed(data, data.rows.filter((r) => !/^sec[.]/.test(r.id)).slice(0, 6)));
-    if (text.length <= limits.maxChars) kino.storage.set(KEY4, text);
+    if (text.length <= limits.maxChars) kino.storage.set(KEY5, text);
   } catch {
   }
 }
@@ -2818,14 +3018,14 @@ var gamovideo = (code) => viaResolver(`https://gamovideo.com/${code}`);
 var gone = (e) => !!(e && (e.gone || /^gone /.test(String(e.message || ""))));
 var suspect = (e) => /^suspect /.test(String(e && e.message || ""));
 function play(slot) {
-  const host = slot[1];
+  const host2 = slot[1];
   const code = slot.slice(2);
   if (!/^[A-Za-z0-9]{6,40}$/.test(code)) throw kino.error("invalid_request", "bad code " + slot);
-  if (host === "v") return vidmoly(code);
-  if (host === "s") return streamtape(code);
-  if (host === "m") return mixdrop(code);
-  if (host === "o") return vidoza(code);
-  if (host === "g") return gamovideo(code);
+  if (host2 === "v") return vidmoly(code);
+  if (host2 === "s") return streamtape(code);
+  if (host2 === "m") return mixdrop(code);
+  if (host2 === "o") return vidoza(code);
+  if (host2 === "g") return gamovideo(code);
   throw kino.error("invalid_request", "unknown host " + slot);
 }
 var HOST_NAMES = { v: "Vidmoly", s: "Streamtape", m: "Mixdrop", o: "Vidoza", g: "Gamovideo" };
@@ -2926,7 +3126,7 @@ function gateView2(state, device) {
   return tick ? { ...tree, every: [{ ms: tick === "importTick" ? IMPORT_TICK_MS : 1e3, event: tick }] } : tree;
 }
 var std = null;
-var standard = () => std ?? (std = makeStandardScreen({ kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true }));
+var standard = () => std ?? (std = makeStandardScreen({ pluginId: "hdfull-local", kino, name: "HDFull", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true }));
 var pctOf2 = (st) => {
   const t2 = Number(st.total) || 0;
   return t2 ? Math.min(99, Math.floor((Number(st.cursor) || 0) / t2 * 100)) : 0;
@@ -2957,7 +3157,8 @@ async function screen(arg) {
   const section2 = isSection(state.section) ? state.section : "home";
   const stale = data && !state.homeLoad && !state.homeFailed && !loading && homeStale();
   const ctx = { ...c, state: bannerState(stale ? { ...state, homeLoad: true } : state) };
-  const tree = section2 === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section2);
+  const drawn = section2 === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section2);
+  const tree = section2 === "home" ? tgDecorate(drawn, c) : drawn;
   const every = [].concat(tree.every || []);
   if (loading && !every.some((e) => isHomeTick(e.event))) {
     every.push({ ms: state.downloading ? 1e3 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" });
@@ -2998,24 +3199,29 @@ async function screenEvent(ev) {
         return { go: { url: { href: name === "pwKofi" ? KOFI : CAFECITO, title: "HDFull" } } };
       case "pwEnter":
         if (!isSupporter()) enter();
-        return screenEvent({ ...ev, name: "open" });
+        return screenEvent({ ...ev, name: "open", tgAfterPaywall: true });
+      case "tgJoin":
+        return tgHandle(ev, kino);
       case "open": {
         if (!isSupporter()) {
           if (!sGet(CK.assetRaw) && await kino.catalog.count() === 0) await fetchPreHome();
           return { state: { ready: true }, focus: "pwEnter" };
         }
         cutover();
-        if (sGet(CK.assetRaw))
-          return ready({ importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 });
-        if (await kino.catalog.count() === 0) {
-          await fetchPreHome();
-          return { state: { ready: true, downloading: true, empty: false } };
-        }
-        if (hasPreHome()) dropPreHome();
-        await applyPending();
-        await ensureFresh();
-        if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
-        return ready();
+        const opened = await (async () => {
+          if (sGet(CK.assetRaw))
+            return ready({ importing: true, cursor: Number(sGet(CK.cursor)) || 0, total: Number(sGet(CK.importTotal)) || 0 });
+          if (await kino.catalog.count() === 0) {
+            await fetchPreHome();
+            return { state: { ready: true, downloading: true, empty: false } };
+          }
+          if (hasPreHome()) dropPreHome();
+          await applyPending();
+          await ensureFresh();
+          if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
+          return ready();
+        })();
+        return tgOpen(opened, ev, { id: "hdfull-local", kino, allowWelcome: !ev.tgAfterPaywall && tgPlainHome(ev) });
       }
       case HOME_TICK:
         try {

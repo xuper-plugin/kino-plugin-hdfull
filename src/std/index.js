@@ -13,9 +13,11 @@
 //   screen's events, so a prefetch made a tap wait seconds).
 // The bar's search hands the words to Kino's own search (this plugin as the source); a card or a slide opens Kino's own title
 // page. Ajustes is a page with Kino's own form of the plugin's settings and the donation.
+// std 1.12.0: the home carries the Telegram floating button and, once per device, the Telegram welcome (telegram.js).
 import { tabOf, recentOf, playedKey, slideText, MAX_SLIDES } from "./model.js";
 import { browseView, settingsView, gateView, resultsView, searchClosedOps, RESOLVER_REPO } from "./view.js";
 import { makeMetaCache } from "./metaCache.js";
+import { tgDecorate, tgOpen, tgPlainHome, tgHandle } from "./telegram.js";
 
 const TAB_KEY = "browseTab";
 const SNAP_PREFIX = "browse1:";
@@ -82,7 +84,7 @@ export function snapshotRows(text, tab, now = Date.now()) {
 let lastSource = null;
 export const snapshotSource = () => lastSource;
 
-export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, barSearch = true, backArrow = true, snapshot = null, topNodes = null, searchBlocked = null }) {
+export function makeStandardScreen({ pluginId = null, kino, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, barSearch = true, backArrow = true, snapshot = null, topNodes = null, searchBlocked = null }) {
   const cfg = { name, nameEn, logo, logoAspect, imageHeaders, hasSettings: !!hasSettings, barSearch: barSearch !== false, backArrow: backArrow !== false, tabs: Array.isArray(tabs) && tabs.length > 0 ? tabs : DEFAULT_TABS };
   const TAB_IDS = cfg.tabs.map((t) => t.id);
   lastSource = { tabs: cfg.tabs, loadTab, titleOf, typeOf };
@@ -215,10 +217,10 @@ export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect
         ownActions: page.actions ? page.actions({ ...c, state: st }) || [] : [] });
       // The page may run its own timer (e.g. while a long job of its own runs): { ms, event }, one of its own events.
       const every = page.every ? page.every({ ...c, state: st }) : null;
-      return every ? { ...tree, every } : tree;
+      return tgDecorate(every ? { ...tree, every } : tree, c);
     }
-    return browseView(cfg, { tab, data, recent: meta.dress(recentOf(readKeys(), loaded)), pending, failed: !!(st.failed && st.failed[tab]), searching, device,
-      top: topNodes ? topNodes(c) || [] : [], searchWait: !!(searchBlocked && searchBlocked(c)) });
+    return tgDecorate(browseView(cfg, { tab, data, recent: meta.dress(recentOf(readKeys(), loaded)), pending, failed: !!(st.failed && st.failed[tab]), searching, device,
+      top: topNodes ? topNodes(c) || [] : [], searchWait: !!(searchBlocked && searchBlocked(c)) }), c);
   }
 
   /** The tab whose load Kino cut short last time (its mark outlived any call), cleared once read; else null. */
@@ -242,7 +244,13 @@ export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect
   }
 
   const events = {
+    // std 1.12.0: the owner's Telegram switch (state.tg: the home's floating button) and its welcome, once per device, only on a
+    // plain opening of the home, never under the resolver gate.
     async open(ev) {
+      const gated = needsResolver && !(ev.installed && ev.installed[RESOLVER_REPO]);
+      return tgOpen(await events.openHome(ev), ev, { id: pluginId, kino, allowWelcome: tgPlainHome(ev) && !gated });
+    },
+    async openHome(ev) {
       if (page) {
         let patch = {};
         try { patch = (page.open ? await page.open(ev) : {}) || {}; } catch (e) { log("page open", (e && e.code) || "error"); }
@@ -353,10 +361,11 @@ export function makeStandardScreen({ kino, name, nameEn, logo = null, logoAspect
   async function screenEvent(ev) {
     const e = ev || {};
     const name = e.name != null ? e.name : e.event;
+    if (name === "tgJoin") return tgHandle(e, kino); // the Telegram welcome: picture, Join or Close (std 1.12.1)
     // The page's own events first (never one of std's names), then std's.
     const own = page && page.events && typeof name === "string" && Object.hasOwn(page.events, name) && !Object.hasOwn(events, name) ? page.events[name] : null;
     if (own) return (await own({ ...e, state: e.state || {} })) ?? null;
-    const handler = typeof name === "string" && name !== "openTabs" && Object.hasOwn(events, name) ? events[name] : null;
+    const handler = typeof name === "string" && name !== "openTabs" && name !== "openHome" && Object.hasOwn(events, name) ? events[name] : null;
     return handler ? (await handler({ ...e, state: e.state || {} })) ?? null : null;
   }
 
