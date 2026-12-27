@@ -88,7 +88,7 @@ test("Ingresar never shows the Telegram welcome; the next opening does, in place
   assert.deepEqual(checkScreenAnswer(JSON.parse(JSON.stringify(j)), "es", {}).dropped, []);
 });
 
-test("TV: the welcome is the home (16:9 picture, Continuar focused), then the home keeps every node with the FAB", async () => {
+test("TV: the welcome is the home (16:9 picture, Continuar focused), then the home, with no floating button", async () => {
   await boot();
   const entered = await ev("pwEnter", {}, "tv");
   const later = await ev("open", { ...entered.state }, "tv");
@@ -100,7 +100,7 @@ test("TV: the welcome is the home (16:9 picture, Continuar focused), then the ho
   assert.deepEqual(clean(welcome), []);
   const closed = await evArg("tgJoin", st, "close", "tv");
   const home = await view({ ...st, ...closed.state }, "tv");
-  assert.equal(home.floatingActionButton.key, "tgFab");
+  assert.ok(!home.floatingActionButton && !nodes(home).some((x) => x.key === "tgFab"));
   assert.deepEqual(clean(home), []);
 });
 
