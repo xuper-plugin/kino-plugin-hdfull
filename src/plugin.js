@@ -6,6 +6,7 @@ import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { isSupporter, enter, paywallView, KOFI, CAFECITO } from "./paywall.js";
 import { fetchPreHome, hasPreHome, dropPreHome, dropInvalidPreHome } from "./prehome.js";
+import { caps } from "./ui/caps.js";
 import { sectionTree } from "./ui/section.js";
 import { menuView, fromOf } from "./ui/menu.js";
 import { isSection, navSection } from "./ui/shell.js";
@@ -187,6 +188,7 @@ const sDel = (k) => { try { kino.storage.remove(k); } catch { /* ignore */ } };
 const UPSERT_BATCH = 500;
 const IMPORT_TICK_MS = 2500; // the import tick's timer: with its 3 s budget the plugin is not busy all the time (as MegaVideo's CATCHUP_MS)
 const IMPORT_BUDGET_MS = 3000; // per tick: Kino events have their own time limit
+const WELCOME_BUDGET_MS = 800; // per tick of the welcome: a tap on Ingresar waits behind it
 // The converted catalog and the parsed stash, kept across ticks (a recycled runtime just converts once more).
 let memo = null, parsedMemo = null, conversions = 0;
 export const __importStats = () => ({ conversions, held: !!(memo || parsedMemo) });
@@ -1153,7 +1155,9 @@ export async function screen(arg) {
   const device = c.device || "phone";
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
-  if (!settings && !isSupporter()) return paywallView(c);
+  // the catalog comes in while the person reads the welcome
+  if (!settings && !isSupporter()) return sGet(CK.ver) || state.aheadDone ? paywallView(c)
+    : { ...paywallView(c), every: { ms: 1000, event: "ahead", ...(caps(c).steadyTimers ? { steady: true } : {}) }, ...(caps(c).lifecycle ? { lifecycle: { ready: "ahead" } } : {}) };
   if (settings || !(c.installed && c.installed[RESOLVER_REPO])) return standard().screen(c);
   const data = readHome();
   const loading = state.downloading || state.importing;
@@ -1218,6 +1222,11 @@ export async function screenEvent(ev) {
       case "pwEnter": // famili's Home was fetched by the welcome's open (cached): entering is instant, else the open path fetches it
         if (!isSupporter()) enter();
         return screenEvent({ ...ev, name: "open", tgAfterPaywall: true }); // the Telegram welcome waits for a later opening
+      case "ahead": { // the welcome's timer: a tick redraws nothing; the catalog in, or a step that fails, ends it (entering goes on from there)
+        let r;
+        try { r = await catalogStep(WELCOME_BUDGET_MS); } catch { return { state: { aheadDone: 1 } }; }
+        return r.done ? { state: { aheadDone: 1 } } : null;
+      }
       case "tgJoin": // the Telegram welcome's picture or Join
         return tgHandle(ev, kino);
       case "open": {
@@ -1235,7 +1244,7 @@ export async function screenEvent(ev) {
           await fetchPreHome();
           return { state: { ready: true, downloading: true, empty: false } };
         }
-        if (hasPreHome()) dropPreHome(); // the catalog came in some other way (setup): its own rows
+        if (hasPreHome()) return importEnd(); // the catalog came in on the welcome, or in setup: famili's Home stays on show until the own one is read
         await applyPending();
         await ensureFresh();
         // A refresh can start a full re-import (the catalog cleared, the import stashed): the import banner, not an empty list.
@@ -1358,7 +1367,9 @@ export async function setupStatus() {
 
 /** One bounded chunk, resumable from kino.storage (so `step` is only informative): no import in flight and an
  * empty catalog -> download it; an import in flight -> import one 500-item batch; otherwise done. */
-export async function setupRun() {
+export const setupRun = () => catalogStep(IMPORT_BUDGET_MS);
+
+async function catalogStep(budgetMs) {
   const raw = sGet(CK.assetRaw);
   if (!raw) {
     if ((await kino.catalog.count()) > 0) return { done: true, progress: 1 };
@@ -1371,7 +1382,7 @@ export async function setupRun() {
   const stash = parseStash(raw);
   // A corrupt or truncated stash was dropped: the next step downloads the catalog again.
   if (!stash) return { done: false, progress: 0, label: setupT("setupMissing") };
-  const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
+  const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs, now: Date.now });
   if (r.done) {
     sDel(CK.assetRaw); sDel(CK.importTotal);
     return { done: true, progress: 1 };

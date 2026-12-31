@@ -1171,6 +1171,7 @@ function caps(ctx) {
     searchHere: list.includes("searchHere"),
     focusLogo: list.includes("focusLogo"),
     steadyTimers: list.includes("steadyTimers"),
+    lifecycle: list.includes("lifecycle"),
     insets: { top: dp(i.top), bottom: dp(i.bottom), left: dp(i.left), right: dp(i.right) }
   };
 }
@@ -2191,6 +2192,7 @@ var sDel = (k) => {
 var UPSERT_BATCH = 500;
 var IMPORT_TICK_MS = 2500;
 var IMPORT_BUDGET_MS = 3e3;
+var WELCOME_BUDGET_MS = 800;
 var memo3 = null;
 var parsedMemo = null;
 var conversions = 0;
@@ -3153,7 +3155,7 @@ async function screen(arg) {
   const device = c.device || "phone";
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
-  if (!settings && !isSupporter()) return paywallView(c);
+  if (!settings && !isSupporter()) return sGet(CK.ver) || state.aheadDone ? paywallView(c) : { ...paywallView(c), every: { ms: 1e3, event: "ahead", ...caps(c).steadyTimers ? { steady: true } : {} }, ...caps(c).lifecycle ? { lifecycle: { ready: "ahead" } } : {} };
   if (settings || !(c.installed && c.installed[RESOLVER_REPO])) return standard().screen(c);
   const data = readHome();
   const loading = state.downloading || state.importing;
@@ -3204,6 +3206,15 @@ async function screenEvent(ev) {
       case "pwEnter":
         if (!isSupporter()) enter();
         return screenEvent({ ...ev, name: "open", tgAfterPaywall: true });
+      case "ahead": {
+        let r;
+        try {
+          r = await catalogStep(WELCOME_BUDGET_MS);
+        } catch {
+          return { state: { aheadDone: 1 } };
+        }
+        return r.done ? { state: { aheadDone: 1 } } : null;
+      }
       case "tgJoin":
         return tgHandle(ev, kino);
       case "open": {
@@ -3219,7 +3230,7 @@ async function screenEvent(ev) {
             await fetchPreHome();
             return { state: { ready: true, downloading: true, empty: false } };
           }
-          if (hasPreHome()) dropPreHome();
+          if (hasPreHome()) return importEnd();
           await applyPending();
           await ensureFresh();
           if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
@@ -3340,7 +3351,8 @@ async function setupStatus() {
   if (inFlight && total) status.progress = Math.min(1, (Number(sGet(CK.cursor)) || 0) / total);
   return status;
 }
-async function setupRun() {
+var setupRun = () => catalogStep(IMPORT_BUDGET_MS);
+async function catalogStep(budgetMs) {
   const raw = sGet(CK.assetRaw);
   if (!raw) {
     if (await kino.catalog.count() > 0) return { done: true, progress: 1 };
@@ -3351,7 +3363,7 @@ async function setupRun() {
   }
   const stash = parseStash(raw);
   if (!stash) return { done: false, progress: 0, label: setupT("setupMissing") };
-  const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs: IMPORT_BUDGET_MS, now: Date.now });
+  const r = await importCatalog(stash, { batch: UPSERT_BATCH, budgetMs, now: Date.now });
   if (r.done) {
     sDel(CK.assetRaw);
     sDel(CK.importTotal);

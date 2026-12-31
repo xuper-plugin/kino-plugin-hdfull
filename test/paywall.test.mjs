@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { createKino } from "../sdk/kino-shim.mjs";
-import { dropPreHome } from "../src/prehome.js";
+import { dropPreHome, hasPreHome } from "../src/prehome.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
 const BASE = "https://github.com/xuper-plugin/kino-plugin-hdfull/releases/download/catalog/";
@@ -18,6 +18,7 @@ let requests = [], opts = {}, n = 0, plugin;
 const fetchImpl = async (url) => {
   const u = String(url); requests.push(u);
   if (u === BASE + "home-screen.json.gz") return opts.pre === "404" ? new Response("nope", { status: 404 }) : new Response(gzipSync(JSON.stringify(preFile)), { status: 200 });
+  if (u === BASE + "catalog.json" && opts.catalog) return new Response(JSON.stringify(opts.catalog), { status: 200 });
   return new Response("nope", { status: 404 });
 };
 async function boot(o = {}) {
@@ -72,6 +73,41 @@ test("Ingresar with famili's Home missing: enters on the gate", async () => {
   assert.ok(flag());
   assert.equal(r.state.downloading, true);
   assert.ok(!keys(await view(r.state)).includes("searchButton"));
+});
+
+const CATALOG = { version: "t1", movies: Array.from({ length: 1200 }, (_, i) => `${i + 1}:AAA${i + 1}`).join("\n"), series: "1:1.1=BBB1" };
+const downloads = () => requests.filter((u) => u.endsWith("/catalog.json")).length;
+
+test("the catalog comes in while the welcome is read; entering then finds it, with famili's Home on show until the own one is read", async () => {
+  await boot({ catalog: CATALOG });
+  await ev("open", {});
+  const w = await plugin.screen({ state: { ready: true }, device: "phone", installed, route, caps: ["lifecycle"] });
+  assert.deepEqual([w.every.event, w.lifecycle], ["ahead", { ready: "ahead" }], "the first step does not wait for the timer");
+  let r = null;
+  for (let i = 0; i < 20 && !r; i++) r = await ev("ahead", {});
+  assert.deepEqual(r, { state: { aheadDone: 1 } });
+  assert.equal(await kino.catalog.count(), 1202);
+  const after = await view({ ready: true });
+  assert.ok(keys(after).includes("pwEnter") && after.every === undefined && after.lifecycle === undefined);
+  const e = await ev("pwEnter", {});
+  assert.deepEqual([e.state.homeLoad, !!e.state.downloading, !!e.state.importing, downloads()], [true, false, false, 1]);
+  assert.ok(hasPreHome() && !nodes(await view(e.state)).some((x) => x.type === "Skeleton"), "never an empty Home in between");
+});
+
+test("entering in the middle goes on from there", async () => {
+  await boot({ catalog: CATALOG });
+  await ev("open", {});
+  assert.equal(await ev("ahead", {}), null, "the first step downloads it");
+  const e = await ev("pwEnter", {});
+  assert.deepEqual([e.state.importing, e.state.total, downloads()], [true, 1202, 1]);
+  assert.equal((await plugin.setupRun()).done, true);
+});
+
+test("the welcome without a connection: its timer ends, and entering asks again", async () => {
+  await boot();
+  assert.deepEqual(await ev("ahead", {}), { state: { aheadDone: 1 } });
+  assert.equal((await view({ ready: true, aheadDone: 1 })).every, undefined);
+  assert.equal((await ev("pwEnter", {})).state.downloading, true);
 });
 
 test("Ingresar with a catalog already in: enters the own Home, no famili fetch", async () => {

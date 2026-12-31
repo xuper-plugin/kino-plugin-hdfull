@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3
+
+- The catalog downloads while the welcome is read, so entering finds it in or well on its way
+
 ## 0.10.2
 
 - On the TV, the Telegram welcome sits in the middle of the screen and the floating Telegram button no longer shows

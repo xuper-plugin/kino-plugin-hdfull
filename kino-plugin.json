@@ -1,12 +1,16 @@
 {
   "id": "hdfull-local",
   "name": "HDFull",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "telemetry": true,
   "apiVersion": 31,
   "entry": "plugin.js",
   "icon": "icon.png",
-  "screenshots": ["previews/1.jpg", "previews/2.jpg", "previews/3.jpg"],
+  "screenshots": [
+    "previews/1.jpg",
+    "previews/2.jpg",
+    "previews/3.jpg"
+  ],
   "description": "Películas y series de HDFull en servidores que cargan sin captcha (Vidmoly, Streamtape, Mixdrop). Catálogo que se actualiza solo y pantalla propia; títulos y pósters de TMDB.",
   "author": "xuper-plugin",
   "categories": [
@@ -180,7 +184,7 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "cfde0bf16c0f3db35c5e70173388cd26c47cc9031874cf2137d156f9fcc382e1f4a775af44983af45b71fbb00502ebb9ba517d3e00837f3c49bf3e033becdc07"
+    "value": "19b7923f11fec71264416d91c21ce8af44c21f3c787967e5e79afe1c1ce1043d431fe3dca678ac92dcde8aaeb0eda6e38e2c728dd978bba543b0c9a235fd560a"
   },
   "bundles": [
     "xuper-plugin/kino-plugin-kino-resolver"
