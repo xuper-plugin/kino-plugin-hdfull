@@ -6,6 +6,7 @@
   "apiVersion": 31,
   "entry": "plugin.js",
   "icon": "icon.png",
+  "screenshots": ["previews/1.jpg", "previews/2.jpg", "previews/3.jpg"],
   "description": "Películas y series de HDFull en servidores que cargan sin captcha (Vidmoly, Streamtape, Mixdrop). Catálogo que se actualiza solo y pantalla propia; títulos y pósters de TMDB.",
   "author": "xuper-plugin",
   "categories": [
