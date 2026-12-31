@@ -14,8 +14,11 @@ con captcha (Powvideo, Streamplay, Waaw) no se muestran.
 
 ## Instalar
 
-En Kino aparece en **Plugins → De la comunidad**. También por URL:
+En Kino: **Plugins ▸ Agregar plugins** y busca «HDFull», o toca **+** (en la TV, **Ajustes ▸ Plugins ▸ +**) y escribe:
 
 ```
-https://raw.githubusercontent.com/xuper-plugin/kino-plugin-hdfull/main/kino-plugin.json
+xuper-plugin/kino-plugin-hdfull
 ```
+
+Necesita el plugin **Kino Resolver** (`xuper-plugin/kino-plugin-kino-resolver`), que abre los servidores de video: mientras falte,
+la pantalla muestra el botón para instalarlo y no reproduce nada.
