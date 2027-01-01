@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.4
+
+- On the phone, a window offers once to add HDFull to the home screen; the end of Inicio can add it at any time
+
 ## 0.10.3
 
 - The catalog downloads while the welcome is read, so entering finds it in or well on its way

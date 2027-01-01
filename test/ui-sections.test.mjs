@@ -18,7 +18,7 @@ const check = (tree) => checkScreenTree(tree, "es", undefined, { apiVersion: 35 
 const INSETS = { top: 37, bottom: 24, left: 8, right: 12 };
 const PHONE = (state = {}) => ({ device: "phone", state, caps: ["immersive", "focusDetails"], insets: INSETS });
 const TV = (state = {}, caps = ["immersive", "focusDetails"]) => ({ device: "tv", state, caps, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-const BAD = /live|radio|fourk|col|pin|mood/i; // nothing of FYLMOTV's live TV, radio, 4K, Colecciones, pin invite or moods
+const BAD = /live|radio|fourk|col|mood/i; // nothing of FYLMOTV's live TV, radio, 4K, Colecciones or moods
 const noBad = (tree) => assert.deepEqual(nodes(tree).filter((n) => typeof n.key === "string" && BAD.test(n.key)).map((n) => n.key), []);
 const noSeen = (d) => ({ ...d, rows: d.rows.filter((r) => r.id !== "seen") });
 import { sectionData, sectionView, seenView, sectionTree, dataVersion, clearTreeCache, MIN_ROW } from "../src/ui/section.js";
@@ -118,7 +118,7 @@ test("sectionTree: kept per section, device, caps and data version; state-depend
   assert.equal(dataVersion(null), "none");
 });
 
-test("every section on every device: valid tree, no live/radio/4K/Colecciones/pin/mood anywhere", () => {
+test("every section on every device: valid tree, no live/radio/4K/Colecciones/mood anywhere", () => {
   clearTreeCache();
   for (const sec of ["home", "kind.m", "kind.s", "cat.1", "seen"]) {
     for (const dev of [PHONE(), TV(), TV({}, []), { device: "phone", state: {} }]) {

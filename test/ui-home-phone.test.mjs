@@ -18,7 +18,7 @@ const check = (tree) => checkScreenTree(tree, "es", undefined, { apiVersion: 35 
 const INSETS = { top: 37, bottom: 24, left: 8, right: 12 };
 const PHONE = (state = {}) => ({ device: "phone", state, caps: ["immersive", "focusDetails"], insets: INSETS });
 const TV = (state = {}, caps = ["immersive", "focusDetails"]) => ({ device: "tv", state, caps, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-const BAD = /live|radio|fourk|col|pin|mood/i; // nothing of FYLMOTV's live TV, radio, 4K, Colecciones, pin invite or moods
+const BAD = /live|radio|fourk|col|mood/i; // nothing of FYLMOTV's live TV, radio, 4K, Colecciones or moods
 const noBad = (tree) => assert.deepEqual(nodes(tree).filter((n) => typeof n.key === "string" && BAD.test(n.key)).map((n) => n.key), []);
 const noSeen = (d) => ({ ...d, rows: d.rows.filter((r) => r.id !== "seen") });
 import { heroSlides, heroView } from "../src/ui/hero.js";
@@ -73,12 +73,12 @@ test("homeRows: Seguir viendo (wide) when the hero does not show it, Top 10, the
   assert.ok(railNode(d.rows.find((r) => r.id === "recent")).ref === "browse:recent");
 });
 
-test("homeView: nav chips first, the hero, the rows, the end gap; the tree is valid and has no live/radio/4K/Colecciones/pin/mood", () => {
+test("homeView: nav chips first, the hero, the rows, the end gap; the tree is valid and has no live/radio/4K/Colecciones/mood", () => {
   const tree = homeView(PHONE(), fixture());
   const scroll = tree.body.children.find((n) => n.key === "home-scroll");
   assert.equal(scroll.children[0].key, "hero5");
   const col = scroll.children[1];
-  assert.deepEqual(col.children.map((n) => n.key), ["navChips", "top10", "rail-recent", "rail-recentTv", "rail-animeAiring", "rail-anime", "rail-animeMovies"]);
+  assert.deepEqual(col.children.map((n) => n.key), ["navChips", "top10", "rail-recent", "rail-recentTv", "rail-animeAiring", "rail-anime", "rail-animeMovies", "home-pin"]);
   assert.equal(scroll.children[2].key, "homeEnd");
   assert.deepEqual(check(tree).dropped, []);
   const norm = check(tree).tree;

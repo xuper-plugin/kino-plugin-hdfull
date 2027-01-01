@@ -1532,6 +1532,47 @@ function homeRows(data, kind, { focus, topH, keepSeen = false } = {}) {
   return out;
 }
 
+// src/ui/pin.js
+var ASKED = "pinAsked";
+var canPin = (ctx) => !!ctx && ctx.device === "phone" && Array.isArray(ctx.caps);
+var PIN_TAP = { go: { addShortcut: true } };
+var OFF = { type: "AlertDialog", key: "pin-off", title: "HDFull" };
+var CLOSE2 = { ui: [{ open: OFF.key }, { close: OFF.key }] };
+var pinDialog = () => ({
+  title: "Agrega HDFull a tu pantalla de inicio",
+  titleEn: "Add HDFull to your home screen",
+  body: [
+    { type: "Row", key: "pin-what", gap: 12, crossAxisAlignment: "center", children: [
+      { type: "Image", key: "pin-logo", url: LOGO, aspect: LOGO_ASPECT, fit: "contain", w: 64, radius: "medium", alt: "", altEn: "" },
+      { type: "Text", key: "pin-text", style: "p", flex: 1, text: "\xC1brelo de un toque, sin buscarlo en Kino.", textEn: "Open it with one tap, without looking for it in Kino." }
+    ] },
+    { type: "Row", key: "pin-buttons", gap: 8, padding: { top: 8 }, crossAxisAlignment: "center", children: [
+      { type: "ElevatedButton", key: "pin-yes", flex: 1, labelText: "Agregar", labelTextEn: "Add", onPressed: { ...CLOSE2, ...PIN_TAP } },
+      { type: "TextButton", key: "pin-no", flex: 1, labelText: "Ahora no", labelTextEn: "Not now", onPressed: CLOSE2 }
+    ] }
+  ]
+});
+function offerPin(out, ev) {
+  const s = out && out.state || {};
+  if (!canPin(ev) || s.downloading || s.importing || s.tg && s.tg.welcome) return out;
+  try {
+    if (kino.storage.get(ASKED)) return out;
+    kino.storage.set(ASKED, "1");
+  } catch {
+    return out;
+  }
+  return { ...out, state: { ...s, pin: 1 }, dialog: pinDialog() };
+}
+var withPin = (tree, state) => state.pin && tree && tree.body && Array.isArray(tree.body.children) ? { ...tree, body: { ...tree.body, children: [...tree.body.children, OFF] } } : tree;
+var pinTile = (ctx) => canPin(ctx) ? [{
+  type: "ListTile",
+  key: "home-pin",
+  leading: { type: "Icon", key: "home-pin-icon", name: "add" },
+  title: "Agregar a la pantalla de inicio",
+  titleEn: "Add to home screen",
+  onTap: PIN_TAP
+}] : [];
+
 // src/ui/home.js
 var HOME_TICK = "homeTick";
 var HOME_RETRY = "homeRetry";
@@ -1596,7 +1637,7 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
   const slides = data ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton2();
-  const rows = [...importingRows(state), ...data ? homeRows(data, kind) : failed ? [{
+  const rows = [...importingRows(state), ...data ? [...homeRows(data, kind), ...section2 === "home" ? pinTile(ctx) : []] : failed ? [{
     type: "MaterialBanner",
     key: "loadFailed",
     role: "error",
@@ -3164,7 +3205,7 @@ async function screen(arg) {
   const stale = data && !state.homeLoad && !state.homeFailed && !loading && homeStale();
   const ctx = { ...c, state: bannerState(stale ? { ...state, homeLoad: true } : state) };
   const drawn = section2 === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section2);
-  const tree = section2 === "home" ? tgDecorate(drawn, c) : drawn;
+  const tree = section2 === "home" ? withPin(tgDecorate(drawn, c), state) : drawn;
   const every = [].concat(tree.every || []);
   if (loading && !every.some((e) => isHomeTick(e.event))) {
     every.push({ ms: state.downloading ? 1e3 : IMPORT_TICK_MS, event: state.downloading ? "fetchCatalog" : "importTick" });
@@ -3236,7 +3277,9 @@ async function screenEvent(ev) {
           if (sGet(CK.assetRaw)) return ready({ importing: true, cursor: 0, total: Number(sGet(CK.importTotal)) || 0 });
           return ready();
         })();
-        return tgOpen(opened, ev, { id: "hdfull-local", kino, allowWelcome: !ev.tgAfterPaywall && tgPlainHome(ev) });
+        const plain = !ev.tgAfterPaywall && tgPlainHome(ev);
+        const out = await tgOpen(opened, ev, { id: "hdfull-local", kino, allowWelcome: plain });
+        return plain && ev.installed && ev.installed[RESOLVER_REPO] ? offerPin(out, ev) : out;
       }
       case HOME_TICK:
         try {

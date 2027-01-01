@@ -4,6 +4,7 @@ import { caps } from "./caps.js";
 import { shell, snap, sp, navChips } from "./shell.js";
 import { heroSlides, heroView, heroSkeleton } from "./hero.js";
 import { homeRows } from "./rows.js";
+import { pinTile } from "./pin.js";
 
 export const HOME_TICK = "homeTick"; // the timer event that loads the data (a state flag `homeLoad` keeps it running)
 export const HOME_RETRY = "homeRetry";
@@ -76,7 +77,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
   const slides = data ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows = [...importingRows(state), ...(data ? homeRows(data, kind)
+  const rows = [...importingRows(state), ...(data ? [...homeRows(data, kind), ...(section === "home" ? pinTile(ctx) : [])]
     : failed ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }]
       : [railSkeleton(1), railSkeleton(2)])];

@@ -11,6 +11,7 @@ import { sectionTree } from "./ui/section.js";
 import { menuView, fromOf } from "./ui/menu.js";
 import { isSection, navSection } from "./ui/shell.js";
 import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
+import { offerPin, withPin } from "./ui/pin.js";
 import { readHome, homeStale, loadHome, resetHome } from "./data/home.js";
 import { noteSeen } from "./data/seen.js";
 // HDFull (personal, local): movies and series that HDFull hosts on captcha-free servers (vidmoly, streamtape, mixdrop, vidoza, gamovideo).
@@ -1170,7 +1171,7 @@ export async function screen(arg) {
   const ctx = { ...c, state: bannerState(stale ? { ...state, homeLoad: true } : state) };
   const drawn = section === "menu" ? menuView(ctx) : sectionTree(ctx, data || null, section);
   // Telegram (owner's switch, std/telegram.js): the floating button and the welcome pop-up on the home section only
-  const tree = section === "home" ? tgDecorate(drawn, c) : drawn;
+  const tree = section === "home" ? withPin(tgDecorate(drawn, c), state) : drawn;
   const every = [].concat(tree.every || []);
   // The catalog's own timer (fetchCatalog / importTick), but not while a home load is due: the home timer goes first.
   if (loading && !every.some((e) => isHomeTick(e.event))) {
@@ -1253,7 +1254,9 @@ export async function screenEvent(ev) {
         })();
         // The owner's Telegram switch (the home's floating button). The welcome is drawn in place of the home (tgDecorate) and marked seen only
         // on a tap, so it may come on any plain opening once the paywall is passed, never in the one that just passed it.
-        return tgOpen(opened, ev, { id: "hdfull-local", kino, allowWelcome: !ev.tgAfterPaywall && tgPlainHome(ev) });
+        const plain = !ev.tgAfterPaywall && tgPlainHome(ev);
+        const out = await tgOpen(opened, ev, { id: "hdfull-local", kino, allowWelcome: plain });
+        return plain && ev.installed && ev.installed[RESOLVER_REPO] ? offerPin(out, ev) : out;
       }
       case HOME_TICK:
         try { await loadHome(); await dropPreOnceOwn(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {
